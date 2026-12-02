@@ -1,4 +1,4 @@
-import { log } from './logger.js';
+import { clearLogEntries, log } from './logger.js';
 import {
   DEFAULT_DRAWER_WIDTH,
   LEGACY_KEYS,
@@ -203,6 +203,7 @@ export function setCurrentEntry(part: Partial<AppState['currentEntry']>): void {
 export function hardReset(): void {
   removeStorage(STATE_KEY);
   removeStorage('nv_log_level');
+  clearLogEntries();
   if (typeof GM_deleteValue !== 'undefined') {
     LEGACY_KEYS.forEach(k => {
       try {

@@ -8,7 +8,7 @@ export default defineConfig({
       userscript: {
         name: 'Automatización de Pedidos Novaventa — Full Plus (TM)',
         namespace: 'http://tampermonkey.net/',
-        version: '3.1.8',
+        version: '3.1.9',
         description: 'Side Drawer acoplado para /realizar-pedido: seguimiento en vivo, detección de agotados, logs y reportes para Docs/Sheets.',
         match: [
           'https://oficinavirtual.novaventa.com/*'

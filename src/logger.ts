@@ -1,9 +1,12 @@
 const LOGP = '[NV TM]';
 const MAX_LOG_ENTRIES = 200;
+const LOG_LEVEL_KEY = 'nv_log_level';
+const LOGS_STORAGE_KEY = 'nv_logs';
 const LVL: Record<LogLevel, number> = { error: 0, warn: 1, info: 2, debug: 3 };
 
 const entries: LogEntry[] = [];
 const listeners = new Set<() => void>();
+let hydrated = false;
 
 function normalizeLevel(level: string | undefined): LogLevel {
   const v = String(level || 'info').toLowerCase();
@@ -34,6 +37,94 @@ function formatArg(arg: unknown): string {
   }
 }
 
+function readPersistedRaw(key: string): string | null {
+  if (typeof GM_getValue !== 'undefined') {
+    try {
+      const val = GM_getValue<unknown>(key);
+      if (val !== undefined && val !== null) return String(val);
+    } catch (e) {
+      console.debug(`${LOGP} GM_getValue failed for ${key}`, e);
+    }
+  }
+  try {
+    return localStorage.getItem(key);
+  } catch (e) {
+    console.debug(`${LOGP} localStorage getItem failed for ${key}`, e);
+    return null;
+  }
+}
+
+function writePersistedRaw(key: string, value: string): void {
+  if (typeof GM_setValue !== 'undefined') {
+    try {
+      GM_setValue(key, value);
+    } catch (e) {
+      console.warn(`${LOGP} GM_setValue failed for ${key}`, e);
+    }
+  }
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    console.warn(`${LOGP} localStorage setItem failed for ${key}`, e);
+  }
+}
+
+function removePersistedRaw(key: string): void {
+  if (typeof GM_deleteValue !== 'undefined') {
+    try {
+      GM_deleteValue(key);
+    } catch (e) {
+      console.warn(`${LOGP} GM_deleteValue failed for ${key}`, e);
+    }
+  }
+  try {
+    localStorage.removeItem(key);
+  } catch (e) {
+    console.warn(`${LOGP} localStorage removeItem failed for ${key}`, e);
+  }
+}
+
+function sanitizePersistedEntries(raw: string | null): LogEntry[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    console.warn(`${LOGP} Failed to parse persisted ${LOGS_STORAGE_KEY}`, e);
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const valid: LogEntry[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<LogEntry>;
+    if (typeof rec.ts !== 'string' || typeof rec.message !== 'string') continue;
+    valid.push({
+      ts: rec.ts,
+      level: normalizeLevel(rec.level),
+      message: rec.message,
+    });
+  }
+  return valid.length > MAX_LOG_ENTRIES
+    ? valid.slice(valid.length - MAX_LOG_ENTRIES)
+    : valid;
+}
+
+function ensureHydrated(): void {
+  if (hydrated) return;
+  hydrated = true;
+  entries.length = 0;
+  entries.push(...sanitizePersistedEntries(readPersistedRaw(LOGS_STORAGE_KEY)));
+}
+
+function persistEntries(): void {
+  try {
+    writePersistedRaw(LOGS_STORAGE_KEY, JSON.stringify(entries));
+  } catch (e) {
+    console.warn(`${LOGP} Failed to serialize ${LOGS_STORAGE_KEY}`, e);
+  }
+}
+
 function notifyListeners(): void {
   listeners.forEach(fn => {
     try {
@@ -45,19 +136,7 @@ function notifyListeners(): void {
 }
 
 export function getLogLevel(): LogLevel {
-  try {
-    let raw: unknown = null;
-    if (typeof GM_getValue !== 'undefined') {
-      raw = GM_getValue<unknown>('nv_log_level');
-    }
-    if (raw == null) {
-      raw = localStorage.getItem('nv_log_level');
-    }
-    return normalizeLevel(raw == null ? 'info' : String(raw));
-  } catch (e) {
-    console.debug(`${LOGP} Failed to read log level`, e);
-    return 'info';
-  }
+  return normalizeLevel(readPersistedRaw(LOG_LEVEL_KEY) ?? 'info');
 }
 
 export function isDebugEnabled(): boolean {
@@ -65,28 +144,18 @@ export function isDebugEnabled(): boolean {
 }
 
 export function setLogLevel(level: string): void {
-  const normalized = normalizeLevel(level);
-  if (typeof GM_setValue !== 'undefined') {
-    try {
-      GM_setValue('nv_log_level', normalized);
-    } catch (e) {
-      console.warn(`${LOGP} Failed to save log level to GM_setValue`, e);
-    }
-  }
-  try {
-    localStorage.setItem('nv_log_level', normalized);
-  } catch (e) {
-    console.warn(`${LOGP} Failed to save log level to localStorage`, e);
-  }
+  writePersistedRaw(LOG_LEVEL_KEY, normalizeLevel(level));
   notifyListeners();
 }
 
 export function recordLogEntry(level: LogLevel, message: string): void {
+  ensureHydrated();
   if (level === 'debug' && !isDebugEnabled()) return;
   entries.push({ ts: formatTimestamp(), level, message: String(message || '').trim() });
   if (entries.length > MAX_LOG_ENTRIES) {
     entries.splice(0, entries.length - MAX_LOG_ENTRIES);
   }
+  persistEntries();
   notifyListeners();
 }
 
@@ -109,15 +178,27 @@ export function log(level: string, ...args: unknown[]): void {
 }
 
 export function getLogEntries(): LogEntry[] {
+  ensureHydrated();
+  return entries.slice();
+}
+
+export function reloadLogsFromStorage(): LogEntry[] {
+  hydrated = false;
+  entries.length = 0;
+  ensureHydrated();
+  notifyListeners();
   return entries.slice();
 }
 
 export function clearLogEntries(): void {
+  hydrated = true;
   entries.length = 0;
+  removePersistedRaw(LOGS_STORAGE_KEY);
   notifyListeners();
 }
 
 export function formatLogsForClipboard(): string {
+  ensureHydrated();
   return entries.map(e => `[${e.ts}] [${e.level.toUpperCase()}] ${e.message}`).join('\n');
 }
 

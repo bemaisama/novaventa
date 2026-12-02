@@ -1,6 +1,6 @@
 # Mapa del Proyecto (Project Map) 🗺️ - Novaventa Full Plus
 
-**Versión actual**: 3.1.8
+**Versión actual**: 3.1.9
 
 Este documento describe la estructura de directorios y la responsabilidad técnica de cada módulo dentro de la arquitectura TypeScript ESM del UserScript de Tampermonkey, garantizando modularidad, tipado estricto y un límite máximo de 350 LOC por archivo fuente.
 

@@ -90,7 +90,6 @@ function mountReactiveOrderPage(opts: HarnessOptions = {}) {
         return;
       }
       if (opts.delayedSearchMs && opts.delayedSearchMs > 0) {
-        // Keep stale dropdown content intact until delayedSearchMs completes!
         setTimeout(() => renderDropdownInto(ul, val), opts.delayedSearchMs);
       } else {
         renderDropdownInto(ul, val);
@@ -133,6 +132,15 @@ function mountReactiveOrderPage(opts: HarnessOptions = {}) {
 }
 
 const instantDelay = async () => Promise.resolve();
+const FAST_TIMEOUTS = {
+  clearSelectedMs: 150,
+  searchMs: 300,
+  selectMs: 150,
+  resetMs: 150,
+  pollMs: 5,
+  staleNoResultsGraceMs: 80,
+  postResetSettleMs: 5,
+};
 
 describe('order-runner 5-stage /realizar-pedido state machine', () => {
   beforeEach(() => {
@@ -142,28 +150,34 @@ describe('order-runner 5-stage /realizar-pedido state machine', () => {
     document.body.innerHTML = '';
   });
 
-  it('executes happy path multi-qty flow and updates persistent traffic-light tracker', async () => {
+  it('executes happy path multi-qty flow and updates traffic-light tracker', async () => {
     const { addedLog } = mountReactiveOrderPage();
     const alerts: string[] = [];
+    const seenStatuses: QueueItemStatus[] = [];
     const runner = createOrderRunner({
+      onUiSync: () => {
+        const s = get()?.queue.items[0]?.status;
+        if (s && seenStatuses[seenStatuses.length - 1] !== s) seenStatuses.push(s);
+      },
       delayFn: instantDelay,
       randomDelayFn: instantDelay,
       alertFn: m => alerts.push(m),
       isOrderEntryPageFn: () => true,
-      timeouts: { clearSelectedMs: 200, searchMs: 300, selectMs: 200, resetMs: 200, pollMs: 5, staleNoResultsGraceMs: 100, postResetSettleMs: 5 },
+      timeouts: FAST_TIMEOUTS,
     });
 
     runner.start('46654-3 Ana\n53408 Juan');
     await vi.waitFor(() => expect(get()?.flags.isAddingProducts).toBe(false));
 
     expect(addedLog).toEqual([{ code: '46654', qty: 3 }, { code: '53408', qty: 1 }]);
+    expect(seenStatuses).toEqual(['pending', 'processing', 'added']);
     expect(get()!.capturedProducts).toHaveLength(2);
     expect(get()!.capturedProducts[0]).toMatchObject({ code: '46654', quantity: 3, person: 'Ana' });
     expect(get()!.queue.items.map(i => i.status)).toEqual(['added', 'added']);
     expect(alerts).toContain('¡Todos los productos de la cola han sido procesados!');
   });
 
-  it('prevents cascading domino failures when stale no-results-found persists during delayed search', async () => {
+  it('prevents cascading domino failures when stale no-results-found persists during delayed valid search', async () => {
     const { addedLog } = mountReactiveOrderPage({
       keepStaleNoResults: true,
       delayedSearchMs: 35,
@@ -173,10 +187,9 @@ describe('order-runner 5-stage /realizar-pedido state machine', () => {
       randomDelayFn: instantDelay,
       alertFn: vi.fn(),
       isOrderEntryPageFn: () => true,
-      timeouts: { clearSelectedMs: 150, searchMs: 600, selectMs: 150, resetMs: 150, pollMs: 10, staleNoResultsGraceMs: 90, postResetSettleMs: 5 },
+      timeouts: { ...FAST_TIMEOUTS, searchMs: 600, pollMs: 10, staleNoResultsGraceMs: 90 },
     });
 
-    // 9999999 fails with no-results; stale <li> stays in DOM while 46654 & 53408 take 35ms to load; both MUST succeed!
     runner.start('9999999 Missing\n46654 Ana\n53408 Juan');
     await vi.waitFor(() => expect(get()?.flags.isAddingProducts).toBe(false), { timeout: 2500 });
 
@@ -184,7 +197,49 @@ describe('order-runner 5-stage /realizar-pedido state machine', () => {
     expect(get()!.queue.items.map(i => i.status)).toEqual(['error', 'added', 'added']);
   });
 
-  it('handles Stage 5 warning-agotado (CL 43451): never commits to capturedProducts and ignores stale banner on next item', async () => {
+  it('handles consecutive genuine not-found codes cleanly after grace window', async () => {
+    const { addedLog } = mountReactiveOrderPage({ keepStaleNoResults: true });
+    const runner = createOrderRunner({
+      delayFn: ms => new Promise(res => setTimeout(res, Math.min(ms, 5))),
+      randomDelayFn: instantDelay,
+      alertFn: vi.fn(),
+      isOrderEntryPageFn: () => true,
+      timeouts: { ...FAST_TIMEOUTS, searchMs: 300, pollMs: 5, staleNoResultsGraceMs: 30 },
+    });
+
+    runner.start('9999991 Foo\n9999992 Bar');
+    await vi.waitFor(() => expect(get()?.flags.isAddingProducts).toBe(false), { timeout: 2000 });
+
+    expect(addedLog).toEqual([]);
+    expect(get()!.queue.items.map(i => i.status)).toEqual(['error', 'error']);
+    expect(get()!.failed.data).toHaveLength(2);
+  });
+
+  it('handles Stage 5 warning-agotado (CL 43451) without committing to capturedProducts', async () => {
+    const { addedLog } = mountReactiveOrderPage({ outOfStockStage5Codes: ['43451'] });
+    const runner = createOrderRunner({
+      delayFn: instantDelay,
+      randomDelayFn: instantDelay,
+      alertFn: vi.fn(),
+      isOrderEntryPageFn: () => true,
+      timeouts: FAST_TIMEOUTS,
+    });
+
+    runner.start('43451 Ana');
+    await vi.waitFor(() => expect(get()?.flags.isAddingProducts).toBe(false));
+
+    expect(addedLog).toEqual([]);
+    expect(get()!.capturedProducts).toEqual([]);
+    expect(get()!.failed.data[0]).toMatchObject({
+      code: '43451',
+      name: 'Crema Corporal Goicochea Semilla de Algodón x400ml',
+      variant: 'Pág. 8',
+      person: 'Ana',
+    });
+    expect(get()!.queue.items[0]).toMatchObject({ code: '43451', status: 'agotado', detail: 'Pág. 8' });
+  });
+
+  it('ignores stale leftover warning-agotado banner on subsequent valid product', async () => {
     const { addedLog } = mountReactiveOrderPage({
       outOfStockStage5Codes: ['43451'],
       keepStaleWarningAgotado: true,
@@ -194,7 +249,7 @@ describe('order-runner 5-stage /realizar-pedido state machine', () => {
       randomDelayFn: instantDelay,
       alertFn: vi.fn(),
       isOrderEntryPageFn: () => true,
-      timeouts: { clearSelectedMs: 150, searchMs: 300, selectMs: 150, resetMs: 150, pollMs: 5, staleNoResultsGraceMs: 80, postResetSettleMs: 5 },
+      timeouts: FAST_TIMEOUTS,
     });
 
     runner.start('43451 Ana\n46654 Pedro');
@@ -202,17 +257,7 @@ describe('order-runner 5-stage /realizar-pedido state machine', () => {
 
     expect(addedLog).toEqual([{ code: '46654', qty: 1 }]);
     expect(get()!.capturedProducts.map(p => p.code)).toEqual(['46654']);
-    expect(get()!.failed.data).toHaveLength(1);
-    expect(get()!.failed.data[0]).toMatchObject({
-      code: '43451',
-      name: 'Crema Corporal Goicochea Semilla de Algodón x400ml',
-      variant: 'Pág. 8',
-      person: 'Ana',
-    });
-    expect(get()!.queue.items.map(i => ({ code: i.code, status: i.status, detail: i.detail }))).toEqual([
-      { code: '43451', status: 'agotado', detail: 'Pág. 8' },
-      { code: '46654', status: 'added', detail: 'x1' },
-    ]);
+    expect(get()!.queue.items.map(i => i.status)).toEqual(['agotado', 'added']);
   });
 
   it('tracks duplicate product codes independently by unique id', async () => {
@@ -222,7 +267,7 @@ describe('order-runner 5-stage /realizar-pedido state machine', () => {
       randomDelayFn: instantDelay,
       alertFn: vi.fn(),
       isOrderEntryPageFn: () => true,
-      timeouts: { clearSelectedMs: 150, searchMs: 300, selectMs: 150, resetMs: 150, pollMs: 5, staleNoResultsGraceMs: 80, postResetSettleMs: 5 },
+      timeouts: FAST_TIMEOUTS,
     });
 
     runner.start('46654-1 Ana\n46654-2 Juan');
@@ -235,47 +280,72 @@ describe('order-runner 5-stage /realizar-pedido state machine', () => {
     ]);
   });
 
-  it('enforces exact-CL guard, State 3 pre-clear, off-route guard, and activeRunId stop cancellation', async () => {
+  it('enforces exact-CL guard rejecting partial substring match (4665 vs 46654)', async () => {
+    const { addedLog } = mountReactiveOrderPage();
+    const runner = createOrderRunner({
+      delayFn: instantDelay,
+      randomDelayFn: instantDelay,
+      alertFn: vi.fn(),
+      isOrderEntryPageFn: () => true,
+      timeouts: { ...FAST_TIMEOUTS, searchMs: 60 },
+    });
+
+    runner.start('4665 Partial');
+    await vi.waitFor(() => expect(get()?.flags.isAddingProducts).toBe(false));
+
+    expect(addedLog).toEqual([]);
+    expect(get()!.queue.items[0].status).toBe('error');
+  });
+
+  it('pre-clears lingering State 3 selection via trash button before searching next item', async () => {
     const { addedLog } = mountReactiveOrderPage({ initialSelectedCode: '53408' });
+    const runner = createOrderRunner({
+      delayFn: instantDelay,
+      randomDelayFn: instantDelay,
+      alertFn: vi.fn(),
+      isOrderEntryPageFn: () => true,
+      timeouts: FAST_TIMEOUTS,
+    });
+
+    runner.start('46654 Exact');
+    await vi.waitFor(() => expect(get()?.flags.isAddingProducts).toBe(false));
+
+    expect(addedLog).toEqual([{ code: '46654', qty: 1 }]);
+    expect(get()!.queue.items[0].status).toBe('added');
+  });
+
+  it('stops cleanly with alert when off /realizar-pedido route', async () => {
+    const { addedLog } = mountReactiveOrderPage();
     const alerts: string[] = [];
     const runner = createOrderRunner({
       delayFn: instantDelay,
       randomDelayFn: instantDelay,
       alertFn: m => alerts.push(m),
-      isOrderEntryPageFn: () => true,
-      timeouts: { clearSelectedMs: 150, searchMs: 60, selectMs: 150, resetMs: 150, pollMs: 5, staleNoResultsGraceMs: 50, postResetSettleMs: 5 },
-    });
-
-    // 4665 must NOT match CL 46654; State 3 (53408) pre-clears via trash button; 46654 succeeds
-    runner.start('4665 Partial\n46654 Exact');
-    await vi.waitFor(() => expect(get()?.flags.isAddingProducts).toBe(false));
-    expect(addedLog).toEqual([{ code: '46654', qty: 1 }]);
-    expect(get()!.queue.items.map(i => i.status)).toEqual(['error', 'added']);
-
-    // Off-route guard
-    const offRouteAlerts: string[] = [];
-    const offRouteRunner = createOrderRunner({
-      delayFn: instantDelay,
-      randomDelayFn: instantDelay,
-      alertFn: m => offRouteAlerts.push(m),
       isOrderEntryPageFn: () => false,
     });
-    offRouteRunner.start('46654 Ana');
-    await vi.waitFor(() => expect(offRouteAlerts.length).toBeGreaterThan(0));
-    expect(offRouteAlerts[0]).toContain('/realizar-pedido');
 
-    // Stop cancellation mid-flight
-    const stopRunner = createOrderRunner({
+    runner.start('46654 Ana');
+    await vi.waitFor(() => expect(alerts.length).toBeGreaterThan(0));
+
+    expect(alerts[0]).toContain('/realizar-pedido');
+    expect(addedLog).toEqual([]);
+  });
+
+  it('cancels in-flight execution immediately on stop() via activeRunId guard', async () => {
+    const { addedLog } = mountReactiveOrderPage();
+    const runner = createOrderRunner({
       delayFn: () => new Promise(res => setTimeout(res, 25)),
       randomDelayFn: instantDelay,
       alertFn: vi.fn(),
       isOrderEntryPageFn: () => true,
-      timeouts: { searchMs: 500, pollMs: 15 },
+      timeouts: { ...FAST_TIMEOUTS, searchMs: 500, pollMs: 15 },
     });
-    stopRunner.start('46654 Ana');
-    stopRunner.stop();
+
+    runner.start('46654 Ana');
+    runner.stop();
     await new Promise(res => setTimeout(res, 40));
+
     expect(get()?.flags.isAddingProducts).toBe(false);
-    expect(addedLog).toEqual([{ code: '46654', qty: 1 }]);
+    expect(addedLog).toEqual([]);
   });
 });

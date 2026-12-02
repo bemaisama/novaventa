@@ -7,11 +7,13 @@ import {
   getLogLevel,
   isDebugEnabled,
   log,
+  reloadLogsFromStorage,
   setLogLevel,
   subscribeLogs,
 } from '../src/logger.js';
+import { hardReset, init as initState } from '../src/state.js';
 
-describe('ring-buffer logger', () => {
+describe('persistent ring-buffer logger', () => {
   beforeEach(() => {
     localStorage.clear();
     clearLogEntries();
@@ -42,7 +44,7 @@ describe('ring-buffer logger', () => {
     expect(getLogEntries().map(e => e.message)).toEqual(['visible-info', 'shown-debug']);
   });
 
-  it('notifies subscribers, unsubscribes cleanly, clears, and formats clipboard output', () => {
+  it('notifies subscribers, unsubscribes cleanly, and formats clipboard output', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeLogs(listener);
 
@@ -55,8 +57,78 @@ describe('ring-buffer logger', () => {
     unsubscribe();
     log('error', 'after-unsub');
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists entries under namespaced nv_logs and hydrates them across simulated reloads', () => {
+    log('info', 'Arrancando en /realizar-pedido');
+    log('info', 'Producto 46654 agregado');
+
+    const raw = localStorage.getItem('nv_logs');
+    expect(raw).not.toBeNull();
+    expect(JSON.parse(raw!)).toHaveLength(2);
+
+    const reloaded = reloadLogsFromStorage();
+    expect(reloaded.map(e => e.message)).toEqual([
+      'Arrancando en /realizar-pedido',
+      'Producto 46654 agregado',
+    ]);
+
+    log('info', 'Arrancando en /BUSQUEDA?query=43937');
+    expect(getLogEntries().map(e => e.message)).toEqual([
+      'Arrancando en /realizar-pedido',
+      'Producto 46654 agregado',
+      'Arrancando en /BUSQUEDA?query=43937',
+    ]);
+  });
+
+  it('enforces the 200-entry cap on oversized persisted nv_logs data', () => {
+    const oversized = Array.from({ length: 230 }, (_, idx) => ({
+      ts: '09:00:00.000',
+      level: 'info',
+      message: `persisted-${idx + 1}`,
+    }));
+    localStorage.setItem('nv_logs', JSON.stringify(oversized));
+
+    const hydrated = reloadLogsFromStorage();
+    expect(hydrated).toHaveLength(200);
+    expect(hydrated[0].message).toBe('persisted-31');
+    expect(hydrated[199].message).toBe('persisted-230');
+  });
+
+  it('recovers safely from corrupted JSON in nv_logs without throwing', () => {
+    localStorage.setItem('nv_logs', '{broken-json');
+    expect(() => reloadLogsFromStorage()).not.toThrow();
+    expect(getLogEntries()).toEqual([]);
+
+    localStorage.setItem('nv_logs', JSON.stringify({ notAnArray: true }));
+    expect(reloadLogsFromStorage()).toEqual([]);
+  });
+
+  it('clears both memory and persisted nv_logs on clearLogEntries() and hardReset()', () => {
+    initState();
+    log('info', 'before-clear');
+    expect(localStorage.getItem('nv_logs')).not.toBeNull();
 
     clearLogEntries();
     expect(getLogEntries()).toEqual([]);
+    expect(localStorage.getItem('nv_logs')).toBeNull();
+
+    log('warn', 'before-hard-reset');
+    expect(localStorage.getItem('nv_logs')).not.toBeNull();
+
+    hardReset();
+    expect(getLogEntries()).toEqual([]);
+    expect(localStorage.getItem('nv_logs')).toBeNull();
+  });
+
+  it('writes strictly namespaced storage keys (zero unprefixed localStorage writes)', () => {
+    const setItemSpy = vi.spyOn(localStorage, 'setItem');
+    setLogLevel('debug');
+    log('info', 'namespaced-only');
+
+    const keys = setItemSpy.mock.calls.map(c => c[0]);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.every(k => k === 'nv_logs' || k === 'nv_log_level')).toBe(true);
+    setItemSpy.mockRestore();
   });
 });
