@@ -30,7 +30,7 @@ export function parsePrice(val: unknown): number {
   // Detect negative by parentheses or dash
   let negative = false;
   if (/^\(.*\)$/.test(s)) { negative = true; s = s.replace(/^[\(]|[\)]$/g, ''); }
-  if (/^-/.test(s)) { negative = true; }
+  if (/^-/.test(s)) { negative = true; s = s.replace(/^-+/, ''); }
 
   // Strip currency and words, keep digits, separators and sign
   s = s.replace(/[^0-9.,'\-\s]/g, '');
@@ -126,32 +126,22 @@ export function parseEntryLine(line: string): { code: string; quantity: string; 
 }
 
 /**
- * Busca tarjeta padre (grid) para un nodo
- * @param {Element|null} el
- * @returns {Element | null}
- */
-export function findProductCard(el: Element | null): Element | null {
-  if (!el || typeof el.closest !== 'function') return null;
-  return el.closest('.cardproduct, [class*="cardproduct"]') || el.closest('.col-xs-12');
-}
-
-/**
- * Encuentra URL de imagen (grid o detalle)
+ * Encuentra URL de imagen estrictamente dentro del nodo de contexto dado.
  * @param {Element|Document|null} ctx
  * @returns {string}
  */
 export function findProductImageUrl(ctx: Element | Document | null): string {
-  let card = findProductCard(ctx as Element | null);
-  if (card) {
-    let img = card.querySelector('img[data-image]') ||
-              card.querySelector('.cardproduct__img img') ||
-              card.querySelector('img');
-    if (img) return img.getAttribute('data-image') || img.getAttribute('src') || '';
-  }
-  let detailImg = document.querySelector('.product-main img[data-image], .product-main img, .js-image-tdp-notFound, .product-details img');
-  if (detailImg) return detailImg.getAttribute('data-image') || detailImg.getAttribute('src') || '';
-  let anyImg = document.querySelector<HTMLImageElement>('img[src*="/images/"], img[src*="cdn"], img[src*=".webp"], img[src*=".jpg"], img[src*=".png"]');
-  return anyImg ? (anyImg.getAttribute('data-image') || anyImg.src || '') : '';
+  if (!ctx || !(ctx instanceof Element)) return '';
+  const img = ctx.querySelector<HTMLImageElement>('img');
+  if (!img) return '';
+  const dataImage = (img.getAttribute('data-image') || '').trim();
+  if (dataImage) return dataImage;
+  const srcAttr = (img.getAttribute('src') || '').trim();
+  if (srcAttr && !srcAttr.startsWith('data:image/gif')) return srcAttr;
+  const srcset = (img.getAttribute('srcset') || '').trim();
+  if (!srcset) return srcAttr;
+  const parts = srcset.split(',').map(part => part.trim().split(/\s+/)[0]).filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : srcAttr;
 }
 
 /**
@@ -277,19 +267,35 @@ const LVL: Record<string, number> = { error: 0, warn: 1, info: 2, debug: 3 };
 
 export function getLogLevel(): string {
   try {
-    const v = (localStorage.getItem('nv_log_level') || 'info').toLowerCase();
+    let raw: unknown = null;
+    if (typeof GM_getValue !== 'undefined') {
+      raw = GM_getValue<unknown>('nv_log_level');
+    }
+    if (raw == null) {
+      raw = localStorage.getItem('nv_log_level');
+    }
+    const v = String(raw || 'info').toLowerCase();
     return LVL[v] != null ? v : 'info';
   } catch (e) {
+    console.debug(`${LOGP} Failed to read log level`, e);
     return 'info';
   }
 }
 
-export function setLogLevel(l: string): void { 
-  try { 
-    localStorage.setItem('nv_log_level', String(l||'info')); 
-  } catch(e) {
+export function setLogLevel(l: string): void {
+  const normalized = String(l || 'info');
+  if (typeof GM_setValue !== 'undefined') {
+    try {
+      GM_setValue('nv_log_level', normalized);
+    } catch (e) {
+      console.warn(`${LOGP} Failed to save log level to GM_setValue`, e);
+    }
+  }
+  try {
+    localStorage.setItem('nv_log_level', normalized);
+  } catch (e) {
     console.warn(`${LOGP} Failed to save log level to localStorage`, e);
-  } 
+  }
 }
 
 export function log(level: string, ...args: unknown[]): void {

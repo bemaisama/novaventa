@@ -9,8 +9,9 @@
 // @homepageURL  https://github.com/bemaisama/novaventa#readme
 // @source       https://github.com/bemaisama/novaventa.git
 // @supportURL   https://github.com/bemaisama/novaventa/issues
-// @match        https://comercio.novaventa.com.co/nautilusb2bstorefront/nautilus/es/COP/*
 // @match        https://oficinavirtual.novaventa.com/*
+// @connect      storage.googleapis.com
+// @connect      oficinavirtual.novaventa.com
 // @grant        GM_addStyle
 // @grant        GM_deleteValue
 // @grant        GM_getValue
@@ -23,7 +24,6 @@
 (function () {
   'use strict';
 
-  var _a, _b, _c;
   const LOGP$1 = "[NV TM]";
   function waitForBody(maxMs = 1e4) {
     return new Promise((resolve, reject) => {
@@ -56,6 +56,7 @@
     }
     if (/^-/.test(s)) {
       negative = true;
+      s = s.replace(/^-+/, "");
     }
     s = s.replace(/[^0-9.,'\-\s]/g, "");
     s = s.replace(/[\s']/g, "");
@@ -118,21 +119,6 @@
     if (m) return { code: clean(m[1]), quantity: clean(m[2]) || "1", person: clean(m[3]) };
     m = s.match(/^(\S+)(?:\s+(.*))?$/);
     return { code: clean(m == null ? void 0 : m[1]), quantity: "1", person: clean(m == null ? void 0 : m[2]) };
-  }
-  function findProductCard(el) {
-    if (!el || typeof el.closest !== "function") return null;
-    return el.closest('.cardproduct, [class*="cardproduct"]') || el.closest(".col-xs-12");
-  }
-  function findProductImageUrl(ctx) {
-    let card = findProductCard(ctx);
-    if (card) {
-      let img = card.querySelector("img[data-image]") || card.querySelector(".cardproduct__img img") || card.querySelector("img");
-      if (img) return img.getAttribute("data-image") || img.getAttribute("src") || "";
-    }
-    let detailImg = document.querySelector(".product-main img[data-image], .product-main img, .js-image-tdp-notFound, .product-details img");
-    if (detailImg) return detailImg.getAttribute("data-image") || detailImg.getAttribute("src") || "";
-    let anyImg = document.querySelector('img[src*="/images/"], img[src*="cdn"], img[src*=".webp"], img[src*=".jpg"], img[src*=".png"]');
-    return anyImg ? anyImg.getAttribute("data-image") || anyImg.src || "" : "";
   }
   function dedupeProducts(list, { perPerson = false } = {}) {
     const map = /* @__PURE__ */ new Map();
@@ -223,15 +209,31 @@
   const LVL = { error: 0, warn: 1, info: 2, debug: 3 };
   function getLogLevel() {
     try {
-      const v = (localStorage.getItem("nv_log_level") || "info").toLowerCase();
+      let raw = null;
+      if (typeof GM_getValue !== "undefined") {
+        raw = GM_getValue("nv_log_level");
+      }
+      if (raw == null) {
+        raw = localStorage.getItem("nv_log_level");
+      }
+      const v = String(raw || "info").toLowerCase();
       return LVL[v] != null ? v : "info";
     } catch (e) {
+      console.debug(`${LOGP$1} Failed to read log level`, e);
       return "info";
     }
   }
   function setLogLevel(l) {
+    const normalized = String(l);
+    if (typeof GM_setValue !== "undefined") {
+      try {
+        GM_setValue("nv_log_level", normalized);
+      } catch (e) {
+        console.warn(`${LOGP$1} Failed to save log level to GM_setValue`, e);
+      }
+    }
     try {
-      localStorage.setItem("nv_log_level", String(l || "info"));
+      localStorage.setItem("nv_log_level", normalized);
     } catch (e) {
       console.warn(`${LOGP$1} Failed to save log level to localStorage`, e);
     }
@@ -250,21 +252,302 @@
       console.error("Critical failure in logger", e);
     }
   }
+  const DEFAULT_BASE_URL = "https://oficinavirtual.novaventa.com/realizar-pedido";
+  const _jpegCache = /* @__PURE__ */ new Map();
+  function normalizeNovaventaImageUrl(rawUrl, baseHref) {
+    const trimmed = String(rawUrl || "").trim();
+    if (!trimmed || trimmed.toLowerCase().startsWith("javascript:")) {
+      return { primaryUrl: "", fallbackUrl: "" };
+    }
+    if (trimmed.startsWith("data:")) {
+      return { primaryUrl: trimmed, fallbackUrl: trimmed };
+    }
+    const resolvedBase = typeof window !== "undefined" ? window.location.href : DEFAULT_BASE_URL;
+    let parsed;
+    try {
+      parsed = new URL(trimmed, resolvedBase);
+    } catch (e) {
+      log("debug", "Invalid image URL encountered during normalization", { rawUrl, e });
+      return { primaryUrl: "", fallbackUrl: "" };
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { primaryUrl: "", fallbackUrl: "" };
+    }
+    if (parsed.pathname === "/_next/image") {
+      const encodedInner = parsed.searchParams.get("url");
+      if (encodedInner) {
+        try {
+          const innerUrl = new URL(encodedInner, parsed.origin);
+          if (innerUrl.protocol === "http:" || innerUrl.protocol === "https:") {
+            return { primaryUrl: innerUrl.href, fallbackUrl: parsed.href };
+          }
+        } catch (e) {
+          log("debug", "Failed to parse inner Next.js image URL", { encodedInner, e });
+        }
+      }
+    }
+    return { primaryUrl: parsed.href, fallbackUrl: parsed.href };
+  }
+  function pickHighestSrcsetUrl(srcset) {
+    if (!srcset) return "";
+    const entries = srcset.split(",").map((part) => part.trim().split(/\s+/)[0]).filter(Boolean);
+    return entries.length > 0 ? entries[entries.length - 1] : "";
+  }
+  function extractImageSrcFromElement(el, baseHref) {
+    if (!el) return "";
+    const img = el.querySelector("img");
+    if (!img) return "";
+    const srcAttr = (img.getAttribute("src") || "").trim();
+    const isPlaceholder = !srcAttr || srcAttr.startsWith("data:image/gif");
+    const raw = isPlaceholder ? pickHighestSrcsetUrl(img.getAttribute("srcset")) || srcAttr : srcAttr;
+    return normalizeNovaventaImageUrl(raw).primaryUrl;
+  }
+  function loadImageElement(src, useCrossOrigin, errorLabel) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      if (useCrossOrigin) {
+        img.crossOrigin = "anonymous";
+        img.referrerPolicy = "no-referrer";
+      }
+      img.decoding = "async";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(errorLabel));
+      img.src = src;
+    });
+  }
+  async function fetchBlobWithCORSBypass(absoluteUrl) {
+    if (typeof GM_xmlhttpRequest !== "undefined") {
+      return await new Promise((resolve, reject) => {
+        GM_xmlhttpRequest({
+          method: "GET",
+          url: absoluteUrl,
+          responseType: "blob",
+          timeout: 15e3,
+          onload: (res) => {
+            if (res.status >= 200 && res.status < 300 && res.response) {
+              resolve(res.response);
+            } else {
+              reject(new Error(`HTTP ${res.status}`));
+            }
+          },
+          onerror: (err) => {
+            reject(new Error(`GM_xmlhttpRequest error: ${err.error || err.statusText || "unknown"}`));
+          },
+          ontimeout: () => reject(new Error("Timeout downloading image"))
+        });
+      });
+    }
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), 15e3);
+    try {
+      const response = await fetch(absoluteUrl, { mode: "cors", signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.blob();
+    } finally {
+      clearTimeout(timerId);
+    }
+  }
+  async function loadSingleImageUrl(absoluteUrl) {
+    if (!absoluteUrl) throw new Error("Empty URL");
+    if (absoluteUrl.startsWith("data:")) {
+      return await loadImageElement(absoluteUrl, false, "Base64 image load failed");
+    }
+    try {
+      return await loadImageElement(absoluteUrl, true, "CORS image load failed");
+    } catch (err) {
+      log("debug", `Primary image load failed, attempting CORS bypass: ${absoluteUrl}`, err);
+    }
+    const blob = await fetchBlobWithCORSBypass(absoluteUrl);
+    const objUrl = URL.createObjectURL(blob);
+    try {
+      return await loadImageElement(objUrl, false, "Blob image load failed");
+    } finally {
+      URL.revokeObjectURL(objUrl);
+    }
+  }
+  async function loadImageBypassingCORS(url) {
+    const { primaryUrl, fallbackUrl } = normalizeNovaventaImageUrl(url);
+    if (!primaryUrl) throw new Error("Empty URL");
+    try {
+      return await loadSingleImageUrl(primaryUrl);
+    } catch (primaryErr) {
+      if (fallbackUrl && fallbackUrl !== primaryUrl) {
+        log("debug", `Unwrapped CDN image failed, trying fallback URL: ${fallbackUrl}`, primaryErr);
+        return await loadSingleImageUrl(fallbackUrl);
+      }
+      throw primaryErr;
+    }
+  }
+  async function _toJPEGDataURL(src, cssW = 88, cssH = 88, scale = 3, quality = 0.95, bg = "#ffffff") {
+    let img;
+    try {
+      img = await loadImageBypassingCORS(src);
+    } catch (e) {
+      log("debug", `All load strategies failed for image: ${src}`, e);
+      return src;
+    }
+    const outW = Math.max(1, Math.round(cssW * scale));
+    const outH = Math.max(1, Math.round(cssH * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Failed to get 2D context");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, outW, outH);
+    const ratio = Math.min(outW / img.naturalWidth, outH / img.naturalHeight);
+    const dw = Math.round(img.naturalWidth * ratio);
+    const dh = Math.round(img.naturalHeight * ratio);
+    const dx = Math.round((outW - dw) / 2);
+    const dy = Math.round((outH - dh) / 2);
+    ctx.drawImage(img, dx, dy, dw, dh);
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+  async function toJPEGDataURL(src, cssW = 88, cssH = 88, { scale = 3, quality = 0.95, bg = "#ffffff" } = {}) {
+    const key = `${src}|${cssW}|${cssH}|${scale}|${quality}|${bg}`;
+    const cached = _jpegCache.get(key);
+    if (cached) return await cached;
+    const promise = _toJPEGDataURL(src, cssW, cssH, scale, quality, bg).then((res) => {
+      if (res === src) _jpegCache.delete(key);
+      return res;
+    });
+    _jpegCache.set(key, promise);
+    return await promise;
+  }
+  function normalizeCode(code) {
+    return String(code || "").trim().toUpperCase();
+  }
+  function extractClCode(text) {
+    const match = String(text || "").match(/CL:\s*([A-Z0-9_-]+)/i);
+    return match ? normalizeCode(match[1]) : "";
+  }
+  function isOrderEntryPage(loc = window.location) {
+    return loc.hostname === "oficinavirtual.novaventa.com" && loc.pathname.startsWith("/realizar-pedido");
+  }
+  function getOrderBarRoot(doc = document) {
+    return doc.querySelector('[class*="producto-pedido-container-pagina_producto-pedido-container-pagina"]') || doc.querySelector('[class*="producto-pedido-container-pagina_"]');
+  }
+  function getSearchInput(root) {
+    return root.querySelector('input[data-testid="buscador-input"]');
+  }
+  function getTypeaheadList(root) {
+    return root.querySelector('ul[class*="buscador-typeahead_typeahead"]');
+  }
+  function getTypeaheadOptions(root) {
+    return Array.from(root.querySelectorAll('li[role="option"]'));
+  }
+  function hasNoResults(root) {
+    return root.querySelector('[class*="buscador-input_no-results-found"]') !== null;
+  }
+  function getOptionButton(optionEl) {
+    return optionEl.querySelector('button[data-testid="btn-buscador-option"]');
+  }
+  function getOptionClCode(optionEl) {
+    const clNode = optionEl.querySelector('[class*="buscador-option_option__content_item__cl"]');
+    return extractClCode(clNode == null ? void 0 : clNode.textContent);
+  }
+  function findTypeaheadOptionByCode(root, requestedCode) {
+    const target = normalizeCode(requestedCode);
+    if (!target) return null;
+    for (const option of getTypeaheadOptions(root)) {
+      if (getOptionClCode(option) === target) {
+        return option;
+      }
+    }
+    return null;
+  }
+  function isTypeaheadOptionOutOfStock(optionEl) {
+    const badge = optionEl.querySelector('[class*="etiqueta-agotado_agotado"]');
+    if (badge) {
+      const className = badge.className || "";
+      const hasHideClass = /etiqueta-agotado_agotado__hide/i.test(className) || /\bhide\b/i.test(className);
+      const hasBadgeText = (badge.textContent || "").trim().length > 0;
+      if (!hasHideClass || hasBadgeText) return true;
+    }
+    const btn = getOptionButton(optionEl);
+    if (btn && (btn.disabled || btn.getAttribute("aria-disabled") === "true")) {
+      return true;
+    }
+    return optionEl.getAttribute("aria-disabled") === "true";
+  }
+  function getSelectedProductCard(root) {
+    return root.querySelector(
+      '[class*="producto-seleccionado_selection-container"]:not([class*="__item"])'
+    );
+  }
+  function getSelectedProductCl(root) {
+    const card = getSelectedProductCard(root);
+    if (!card) return "";
+    const clNode = card.querySelector('[class*="selection-container__item__data__cl"]');
+    return extractClCode(clNode == null ? void 0 : clNode.textContent);
+  }
+  function getClearSelectionButton(root) {
+    const card = getSelectedProductCard(root);
+    if (!card) return null;
+    return card.querySelector('button[class*="img-eliminar"]') || Array.from(card.querySelectorAll("button")).find(
+      (btn) => btn.querySelector(".fa-trash-can") !== null
+    ) || null;
+  }
+  function getQtyInput(root) {
+    return root.querySelector('input[data-testid="numeric-up-down-input"]');
+  }
+  function getQtyStepperContainer(root) {
+    var _a;
+    return root.querySelector(
+      '[class*="numeric-up-down_numeric-up-down"]:not([class*="__control"]):not([class*="__value"])'
+    ) || (((_a = getQtyInput(root)) == null ? void 0 : _a.parentElement) ?? null);
+  }
+  function getQtyIncrementButton(root) {
+    const stepper = getQtyStepperContainer(root);
+    if (!stepper) return null;
+    return Array.from(stepper.querySelectorAll("button")).find(
+      (btn) => btn.querySelector(".fa-plus") !== null
+    ) || null;
+  }
+  function getAddProductButton(root) {
+    const primary = root.querySelector(
+      'button[class*="cantidad-selector_agregar-producto"]'
+    );
+    if (primary) return primary;
+    const container = root.querySelector('[class*="container-cantidad-selector"]');
+    if (!container) return null;
+    return Array.from(container.querySelectorAll("button")).find((btn) => {
+      if (btn.closest('[class*="numeric-up-down"]')) return false;
+      return (btn.textContent || "").trim().toLowerCase().includes("agregar");
+    }) || null;
+  }
+  function getOrderBarState(root) {
+    if (getSelectedProductCard(root)) return "selected";
+    if (getTypeaheadList(root) || getTypeaheadOptions(root).length > 0 || hasNoResults(root)) {
+      return "typeahead";
+    }
+    if (getSearchInput(root)) return "empty";
+    return "unknown";
+  }
   const VERSION = 1;
   const KEY = "nv_state";
-  let suspendHook = false;
+  const LEGACY_KEYS = [
+    "isMinimized",
+    "isPinned",
+    "windowPosition",
+    "isAddingProducts",
+    "products",
+    "capturedProducts",
+    "failedProducts",
+    "failedProductsData",
+    "currentPerson",
+    "currentQtyFromLine",
+    "currentCodeFromLine",
+    "nv_log_level"
+  ];
   let currentState = null;
-  const _Storage = typeof Storage !== "undefined" ? Storage : null;
-  const orig = {
-    setItem: ((_a = _Storage == null ? void 0 : _Storage.prototype) == null ? void 0 : _a.setItem) || null,
-    getItem: ((_b = _Storage == null ? void 0 : _Storage.prototype) == null ? void 0 : _b.getItem) || null,
-    removeItem: ((_c = _Storage == null ? void 0 : _Storage.prototype) == null ? void 0 : _c.removeItem) || null
-  };
   function getStorage(key) {
     if (typeof GM_getValue !== "undefined") {
       try {
         const val = GM_getValue(key);
-        if (val !== void 0) return val;
+        if (val !== void 0 && val !== null) return String(val);
       } catch (e) {
         log("warn", `GM_getValue error for ${key}`, e);
       }
@@ -272,6 +555,7 @@
     try {
       return localStorage.getItem(key);
     } catch (e) {
+      log("warn", `localStorage getItem failed for ${key}`, e);
       return null;
     }
   }
@@ -313,21 +597,7 @@
           GM_setValue(KEY, localData);
           migrated = true;
         }
-        const legacyKeys = [
-          "isMinimized",
-          "isPinned",
-          "windowPosition",
-          "isAddingProducts",
-          "products",
-          "capturedProducts",
-          "failedProducts",
-          "failedProductsData",
-          "currentPerson",
-          "currentQtyFromLine",
-          "currentCodeFromLine",
-          "nv_log_level"
-        ];
-        legacyKeys.forEach((k) => {
+        LEGACY_KEYS.forEach((k) => {
           const v = localStorage.getItem(k);
           if (v !== null) {
             GM_setValue(k, v);
@@ -354,6 +624,7 @@
       const v = getStorage(key);
       return v == null ? fallback : String(v);
     } catch (e) {
+      log("debug", `Read string fallback for legacy key ${key}`, e);
       return fallback;
     }
   }
@@ -362,6 +633,7 @@
       const v = getStorage(key);
       return v == null ? fallback : String(v) === "true";
     } catch (e) {
+      log("debug", `Read bool fallback for legacy key ${key}`, e);
       return fallback;
     }
   }
@@ -385,158 +657,73 @@
       queue: { products },
       capturedProducts,
       failed: { text: failedText, data: failedData },
-      currentEntry: { person: currentPerson, qtyFromLine: currentQtyFromLine, codeFromLine: currentCodeFromLine }
+      currentEntry: {
+        person: currentPerson,
+        qtyFromLine: currentQtyFromLine,
+        codeFromLine: currentCodeFromLine
+      }
     };
   }
-  function migrate(data) {
-    if (!data || typeof data !== "object") return legacyToState();
-    if (!("version" in data)) data.version = 0;
-    if (data.version < 1) {
-      data.version = 1;
-      data.ui = data.ui || { isMinimized: false, isPinned: false, windowPosition: null };
-      data.flags = data.flags || { isAddingProducts: false };
-      data.queue = data.queue || { products: [] };
-      data.capturedProducts = data.capturedProducts || [];
-      data.failed = data.failed || { text: "", data: [] };
-      data.currentEntry = data.currentEntry || { person: "", qtyFromLine: "1", codeFromLine: "" };
-    }
-    return data;
+  function createEmptyState() {
+    return {
+      version: VERSION,
+      ui: { isMinimized: false, isPinned: false, windowPosition: null },
+      flags: { isAddingProducts: false },
+      queue: { products: [] },
+      capturedProducts: [],
+      failed: { text: "", data: [] },
+      currentEntry: { person: "", qtyFromLine: "1", codeFromLine: "" }
+    };
   }
-  function stateToLegacy(data) {
-    var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j;
-    if (!data) return;
-    try {
-      suspendHook = true;
-      const st = data;
-      const join = (arr) => Array.isArray(arr) ? arr.join("\n") : "";
-      setStorage("isMinimized", ((_a2 = st.ui) == null ? void 0 : _a2.isMinimized) ? "true" : "false");
-      setStorage("isPinned", ((_b2 = st.ui) == null ? void 0 : _b2.isPinned) ? "true" : "false");
-      if (((_c2 = st.ui) == null ? void 0 : _c2.windowPosition) != null) {
-        setStorage("windowPosition", JSON.stringify(st.ui.windowPosition));
-      } else {
-        removeStorage("windowPosition");
+  function migrate(raw) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+    if (!raw || typeof raw !== "object") return legacyToState();
+    const data = raw;
+    return {
+      version: VERSION,
+      ui: {
+        isMinimized: Boolean((_a = data.ui) == null ? void 0 : _a.isMinimized),
+        isPinned: Boolean((_b = data.ui) == null ? void 0 : _b.isPinned),
+        windowPosition: ((_c = data.ui) == null ? void 0 : _c.windowPosition) ?? null
+      },
+      flags: {
+        isAddingProducts: Boolean((_d = data.flags) == null ? void 0 : _d.isAddingProducts)
+      },
+      queue: {
+        products: Array.isArray((_e = data.queue) == null ? void 0 : _e.products) ? data.queue.products.slice() : []
+      },
+      capturedProducts: Array.isArray(data.capturedProducts) ? data.capturedProducts.slice() : [],
+      failed: {
+        text: typeof ((_f = data.failed) == null ? void 0 : _f.text) === "string" ? data.failed.text : "",
+        data: Array.isArray((_g = data.failed) == null ? void 0 : _g.data) ? data.failed.data.slice() : []
+      },
+      currentEntry: {
+        person: String(((_h = data.currentEntry) == null ? void 0 : _h.person) || ""),
+        qtyFromLine: String(((_i = data.currentEntry) == null ? void 0 : _i.qtyFromLine) || "1"),
+        codeFromLine: String(((_j = data.currentEntry) == null ? void 0 : _j.codeFromLine) || "")
       }
-      setStorage("isAddingProducts", ((_d = st.flags) == null ? void 0 : _d.isAddingProducts) ? "true" : "false");
-      setStorage("products", join((_e = st.queue) == null ? void 0 : _e.products));
-      setStorage("capturedProducts", JSON.stringify(st.capturedProducts || []));
-      setStorage("failedProducts", typeof ((_f = st.failed) == null ? void 0 : _f.text) === "string" ? st.failed.text : "");
-      setStorage("failedProductsData", JSON.stringify(((_g = st.failed) == null ? void 0 : _g.data) || []));
-      setStorage("currentPerson", ((_h = st.currentEntry) == null ? void 0 : _h.person) || "");
-      setStorage("currentQtyFromLine", ((_i = st.currentEntry) == null ? void 0 : _i.qtyFromLine) || "1");
-      setStorage("currentCodeFromLine", ((_j = st.currentEntry) == null ? void 0 : _j.codeFromLine) || "");
-    } catch (e) {
-      log("error", "Failed to save legacy state", e);
-    } finally {
-      suspendHook = false;
-    }
+    };
   }
   function saveAggregate(data) {
     try {
-      suspendHook = true;
       setStorage(KEY, JSON.stringify(data));
     } catch (e) {
       log("error", `Failed to save ${KEY} to Storage`, e);
-    } finally {
-      suspendHook = false;
-    }
-  }
-  function handleLegacyWrite(key, value, removed) {
-    if (suspendHook || !currentState) return;
-    if (key === KEY) return;
-    try {
-      const st = currentState;
-      switch (key) {
-        case "isMinimized":
-          st.ui.isMinimized = String(value) === "true";
-          break;
-        case "isPinned":
-          st.ui.isPinned = String(value) === "true";
-          break;
-        case "windowPosition":
-          st.ui.windowPosition = removed ? null : JSON.parse(String(value) || "null");
-          break;
-        case "isAddingProducts":
-          st.flags.isAddingProducts = String(value) === "true";
-          break;
-        case "products":
-          st.queue.products = removed ? [] : String(value || "").split("\n").map((s) => s.trim()).filter(Boolean);
-          break;
-        case "capturedProducts":
-          st.capturedProducts = removed ? [] : JSON.parse(String(value || "[]")) || [];
-          break;
-        case "failedProducts":
-          st.failed.text = removed ? "" : String(value || "");
-          break;
-        case "failedProductsData":
-          st.failed.data = removed ? [] : JSON.parse(String(value || "[]")) || [];
-          break;
-        case "currentPerson":
-          if (!st.currentEntry) st.currentEntry = { person: "", qtyFromLine: "1", codeFromLine: "" };
-          st.currentEntry.person = String(value || "");
-          break;
-        case "currentQtyFromLine":
-          if (!st.currentEntry) st.currentEntry = { person: "", qtyFromLine: "1", codeFromLine: "" };
-          st.currentEntry.qtyFromLine = String(value || "1");
-          break;
-        case "currentCodeFromLine":
-          if (!st.currentEntry) st.currentEntry = { person: "", qtyFromLine: "1", codeFromLine: "" };
-          st.currentEntry.codeFromLine = String(value || "");
-          break;
-        default:
-          return;
-      }
-      saveAggregate(st);
-    } catch (e) {
-      log("warn", `Error handling legacy write for key: ${key}`, e);
-    }
-  }
-  function installHooks() {
-    if (!_Storage || !orig.setItem || !orig.removeItem) return;
-    try {
-      if (!_Storage.prototype.__nvHooked) {
-        Object.defineProperty(_Storage.prototype, "__nvHooked", { value: true, writable: false });
-        const newSet = function(key, val) {
-          if (!orig.setItem) return;
-          const r = orig.setItem.call(this, key, val);
-          try {
-            handleLegacyWrite(key, val, false);
-          } catch (e) {
-            log("debug", "Hook newSet err", e);
-          }
-          return r;
-        };
-        const newRemove = function(key) {
-          if (!orig.removeItem) return;
-          const r = orig.removeItem.call(this, key);
-          try {
-            handleLegacyWrite(key, "", true);
-          } catch (e) {
-            log("debug", "Hook newRemove err", e);
-          }
-          return r;
-        };
-        _Storage.prototype.setItem = newSet;
-        _Storage.prototype.removeItem = newRemove;
-      }
-    } catch (e) {
-      log("warn", "Failed to install Storage hooks", e);
     }
   }
   function init() {
     migrateLocalStorageToGM();
-    let st = null;
+    let raw = null;
     try {
-      st = JSON.parse(getStorage(KEY) || "null");
+      const rawStr = getStorage(KEY);
+      raw = rawStr ? JSON.parse(rawStr) : null;
     } catch (e) {
       log("warn", `Failed to parse aggregate state ${KEY}`, e);
-      st = null;
+      raw = null;
     }
-    if (!st) st = legacyToState();
-    st = migrate(st);
+    const st = migrate(raw);
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
-    installHooks();
     return st;
   }
   function get() {
@@ -546,74 +733,59 @@
     return (currentState == null ? void 0 : currentState.ui) || { isMinimized: false, isPinned: false, windowPosition: null };
   }
   function setUI(part) {
-    const st = currentState || legacyToState();
-    st.ui = Object.assign({}, st.ui || {}, part || {});
+    const st = currentState || createEmptyState();
+    st.ui = Object.assign({}, st.ui, part);
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
   }
   function setFlags(part) {
-    const st = currentState || legacyToState();
-    st.flags = Object.assign({}, st.flags || {}, part || {});
+    const st = currentState || createEmptyState();
+    st.flags = Object.assign({}, st.flags, part);
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
   }
   function setQueue(products) {
-    const st = currentState || legacyToState();
+    const st = currentState || createEmptyState();
     st.queue = { products: Array.isArray(products) ? products.slice() : [] };
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
   }
   function setCaptured(list) {
-    const st = currentState || legacyToState();
+    const st = currentState || createEmptyState();
     st.capturedProducts = Array.isArray(list) ? list.slice() : [];
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
   }
   function setFailed(text, data) {
-    const st = currentState || legacyToState();
-    st.failed = { text: String(text || ""), data: Array.isArray(data) ? data.slice() : [] };
+    const st = currentState || createEmptyState();
+    st.failed = {
+      text: String(text || ""),
+      data: Array.isArray(data) ? data.slice() : []
+    };
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
   }
   function setCurrentEntry(part) {
-    const st = currentState || legacyToState();
-    st.currentEntry = Object.assign({}, st.currentEntry || { person: "", qtyFromLine: "1", codeFromLine: "" }, part || {});
+    const st = currentState || createEmptyState();
+    st.currentEntry = Object.assign({}, st.currentEntry, part);
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
   }
   function hardReset() {
-    const keys = [
-      KEY,
-      "isMinimized",
-      "isPinned",
-      "windowPosition",
-      "isAddingProducts",
-      "products",
-      "capturedProducts",
-      "failedProducts",
-      "failedProductsData",
-      "currentPerson",
-      "currentQtyFromLine",
-      "currentCodeFromLine",
-      "nv_log_level"
-    ];
-    suspendHook = true;
-    try {
-      keys.forEach((k) => removeStorage(k));
-    } catch (e) {
-      log("warn", "Failed to clear keys on hard reset", e);
+    removeStorage(KEY);
+    removeStorage("nv_log_level");
+    if (typeof GM_deleteValue !== "undefined") {
+      LEGACY_KEYS.forEach((k) => {
+        try {
+          GM_deleteValue(k);
+        } catch (e) {
+          log("warn", `Failed to delete GM legacy key ${k} on hard reset`, e);
+        }
+      });
     }
-    suspendHook = false;
-    const st = migrate(legacyToState());
+    const st = createEmptyState();
     currentState = st;
     saveAggregate(st);
-    stateToLegacy(st);
   }
   function renderSummary(totalQty, totalValueNumber) {
     const summary = document.createElement("div");
@@ -703,118 +875,20 @@
       pPrice.appendChild(smallCat);
     }
     right.appendChild(pPrice);
-    const pCat = document.createElement("p");
-    const sCat = document.createElement("strong");
-    sCat.textContent = "Categoria:";
-    pCat.appendChild(sCat);
-    pCat.appendChild(document.createTextNode(" " + String(p.category ?? "")));
-    pCat.appendChild(document.createTextNode("  "));
-    const sOff = document.createElement("strong");
-    sOff.textContent = "Oferta:";
-    pCat.appendChild(sOff);
-    pCat.appendChild(document.createTextNode(" " + String(p.offerType ?? "")));
-    right.appendChild(pCat);
+    if (p.category || p.offerType) {
+      const pCat = document.createElement("p");
+      const sCat = document.createElement("strong");
+      sCat.textContent = "Categoria:";
+      pCat.appendChild(sCat);
+      pCat.appendChild(document.createTextNode(" " + String(p.category ?? "")));
+      pCat.appendChild(document.createTextNode("  "));
+      const sOff = document.createElement("strong");
+      sOff.textContent = "Oferta:";
+      pCat.appendChild(sOff);
+      pCat.appendChild(document.createTextNode(" " + String(p.offerType ?? "")));
+      right.appendChild(pCat);
+    }
     return item;
-  }
-  const _jpegCache = /* @__PURE__ */ new Map();
-  async function loadImageBypassingCORS(url) {
-    if (!url) throw new Error("Empty URL");
-    const absoluteUrl = new URL(url, window.location.href).href;
-    if (absoluteUrl.startsWith("data:")) {
-      return await new Promise((res, rej) => {
-        const img = new Image();
-        img.decoding = "async";
-        img.onload = () => res(img);
-        img.onerror = () => rej(new Error("Base64 image load failed"));
-        img.src = absoluteUrl;
-      });
-    }
-    try {
-      return await new Promise((res, rej) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.decoding = "async";
-        img.referrerPolicy = "no-referrer";
-        img.onload = () => res(img);
-        img.onerror = () => rej(new Error("CORS image load failed"));
-        img.src = absoluteUrl;
-      });
-    } catch (e1) {
-      log("debug", `Primary image load failed, attempting CORS bypass: ${absoluteUrl}`);
-    }
-    let blob;
-    if (typeof GM_xmlhttpRequest !== "undefined") {
-      blob = await new Promise((resolve, reject) => {
-        GM_xmlhttpRequest({
-          method: "GET",
-          url: absoluteUrl,
-          responseType: "blob",
-          timeout: 15e3,
-          onload: (res) => res.status >= 200 && res.status < 300 ? resolve(res.response) : reject(new Error(`HTTP ${res.status}`)),
-          onerror: (err) => reject(new Error("GM_xmlhttpRequest error: " + err)),
-          ontimeout: () => reject(new Error("Timeout downloading image"))
-        });
-      });
-    } else {
-      const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), 15e3);
-      try {
-        const r = await fetch(absoluteUrl, { mode: "cors", signal: controller.signal });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        blob = await r.blob();
-      } finally {
-        clearTimeout(id);
-      }
-    }
-    const objUrl = URL.createObjectURL(blob);
-    try {
-      return await new Promise((res, rej) => {
-        const i = new Image();
-        i.decoding = "async";
-        i.onload = () => res(i);
-        i.onerror = () => rej(new Error("Blob image load failed"));
-        i.src = objUrl;
-      });
-    } finally {
-      URL.revokeObjectURL(objUrl);
-    }
-  }
-  async function _toJPEGDataURL(src, cssW = 88, cssH = 88, scale = 3, quality = 0.95, bg = "#ffffff") {
-    let img;
-    try {
-      img = await loadImageBypassingCORS(src);
-    } catch (e) {
-      log("debug", `All load strategies failed for image: ${src}`, e);
-      return src;
-    }
-    const outW = Math.max(1, Math.round(cssW * scale));
-    const outH = Math.max(1, Math.round(cssH * scale));
-    const c = document.createElement("canvas");
-    c.width = outW;
-    c.height = outH;
-    const ctx = c.getContext("2d");
-    if (!ctx) throw new Error("Failed to get 2D context");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, outW, outH);
-    const r = Math.min(outW / img.naturalWidth, outH / img.naturalHeight);
-    const dw = Math.round(img.naturalWidth * r);
-    const dh = Math.round(img.naturalHeight * r);
-    const dx = Math.round((outW - dw) / 2);
-    const dy = Math.round((outH - dh) / 2);
-    ctx.drawImage(img, dx, dy, dw, dh);
-    return c.toDataURL("image/jpeg", quality);
-  }
-  async function toJPEGDataURL(src, cssW = 88, cssH = 88, { scale = 3, quality = 0.95, bg = "#ffffff" } = {}) {
-    const key = `${src}|${cssW}|${cssH}|${scale}|${quality}|${bg}`;
-    if (_jpegCache.has(key)) return await _jpegCache.get(key);
-    const p = _toJPEGDataURL(src, cssW, cssH, scale, quality, bg).then((res) => {
-      if (res === src) _jpegCache.delete(key);
-      return res;
-    });
-    _jpegCache.set(key, p);
-    return await p;
   }
   async function renderCardToPNG(p, i = 1) {
     const PAD = 18, IMG = 120;
@@ -896,7 +970,7 @@
     return out.toDataURL("image/png");
   }
   async function openPrintableDoc(productMap) {
-    var _a2;
+    var _a;
     let totalQty = 0;
     let totalValue = 0;
     productMap.forEach((p) => {
@@ -906,7 +980,7 @@
       totalValue += (priceN || 0) * q;
     });
     const norm = (s) => String(s || "").trim().replace(/\s+/g, " ");
-    const allCaptured = ((_a2 = get()) == null ? void 0 : _a2.capturedProducts) || [];
+    const allCaptured = ((_a = get()) == null ? void 0 : _a.capturedProducts) || [];
     const groups = /* @__PURE__ */ new Map();
     allCaptured.forEach((p) => {
       const pname = norm(p.person);
@@ -1531,20 +1605,20 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
     div.appendChild(resizeHandle);
     (document.body || document.documentElement).prepend(div);
     btn.addEventListener("click", () => {
-      var _a2;
-      return (_a2 = callbacks.onStartAdding) == null ? void 0 : _a2.call(callbacks, textarea.value);
+      var _a;
+      return (_a = callbacks.onStartAdding) == null ? void 0 : _a.call(callbacks, textarea.value);
     });
     stopBtn.addEventListener("click", () => {
-      var _a2;
-      return (_a2 = callbacks.onStopAdding) == null ? void 0 : _a2.call(callbacks);
+      var _a;
+      return (_a = callbacks.onStopAdding) == null ? void 0 : _a.call(callbacks);
     });
     clearFailedBtn.addEventListener("click", () => {
-      var _a2;
-      return (_a2 = callbacks.onClearFailed) == null ? void 0 : _a2.call(callbacks);
+      var _a;
+      return (_a = callbacks.onClearFailed) == null ? void 0 : _a.call(callbacks);
     });
     clearCapturedBtn.addEventListener("click", () => {
-      var _a2;
-      return (_a2 = callbacks.onClearCaptured) == null ? void 0 : _a2.call(callbacks);
+      var _a;
+      return (_a = callbacks.onClearCaptured) == null ? void 0 : _a.call(callbacks);
     });
     if (callbacks.onInit) callbacks.onInit();
     setTimeout(() => {
@@ -1723,327 +1797,458 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
     });
     detailsDiv.appendChild(frag);
   }
-  function findProductElementForCode(targetCode) {
-    var _a2;
-    const t = String(targetCode || "").trim().toLowerCase();
-    if (!t) return null;
-    const cards = Array.from(document.querySelectorAll('[class*="product-item-card"], .cardproduct'));
-    for (const card of cards) {
-      const clNode = card.querySelector('[class*="details__cl"]');
-      if (clNode) {
-        const text = clNode.textContent || "";
-        const match = text.match(/CL:\s*(\d+)/i);
-        if (match && match[1] === t) return card;
-      }
-      const aNode = card.querySelector('a[href*="/p"]');
-      if (aNode) {
-        const href = aNode.getAttribute("href") || "";
-        const match = href.match(/-(\d+)\/p/i);
-        if (match && match[1] === t) return card;
-      }
-      const dpCode = card.getAttribute("data-product-code") || ((_a2 = card.querySelector("[data-product-code]")) == null ? void 0 : _a2.getAttribute("data-product-code"));
-      if (dpCode && dpCode.toLowerCase().split("_")[0] === t) {
-        return card;
-      }
-    }
-    if (document.querySelector(".product-main, .product-details")) {
-      return document.querySelector(".product-main, .product-details");
-    }
-    return null;
+  function readVerifiedQty(root, fallbackQty) {
+    const base = Math.max(1, Math.floor(fallbackQty) || 1);
+    if (!root) return base;
+    const qtyInput = getQtyInput(root);
+    if (!qtyInput) return base;
+    const parsed = parseInt(qtyInput.value, 10);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : base;
   }
-  function getExactAddToCartButton(code) {
-    const card = findProductElementForCode(code);
-    if (!card) return null;
-    const btns = Array.from(card.querySelectorAll("button"));
-    for (const btn of btns) {
-      const txt = (btn.textContent || "").trim().toLowerCase();
-      if (!btn.hasAttribute("data-testid") && (txt.includes("agregar") || btn.className.includes("primary")) && !btn.disabled) {
-        return btn;
-      }
-    }
-    const oldSelectors = [
-      '[data-action="ADD_TO_CART"]',
-      'button[name="addToCart"]',
-      "button.js-nautilus-addToCart",
-      "button.add-to-cart",
-      'form.add_to_cart_form button[type="submit"]',
-      ".js-nautilus-AddtoCart button"
-    ];
-    for (const sel of oldSelectors) {
-      const btn = card.querySelector(sel);
-      if (btn && !btn.disabled) return btn;
-    }
-    return null;
-  }
-  function safeInnerText(ctx, sel) {
-    const el = ctx && typeof ctx.querySelector === "function" ? ctx.querySelector(sel) : null;
-    return el ? (el.textContent || "").trim() : "";
-  }
-  function readQtyFromFormNear(el, defQty) {
-    var _a2;
-    let qty = Math.max(1, parseInt(String(defQty), 10) || 1);
-    if (!el) return qty;
-    const newDOMInput = el.querySelector('input[data-testid="numeric-up-down-input"]');
-    if (newDOMInput) {
-      const n = parseInt(newDOMInput.value, 10);
-      if (!isNaN(n) && n > qty) return n;
-    }
-    const form = (typeof el.closest === "function" ? el.closest("form") : null) || ((_a2 = el.parentElement) == null ? void 0 : _a2.querySelector("form")) || document.querySelector("form.add_to_cart_form");
-    if (form) {
-      const qtyInput = form.querySelector('input.qtyList, input[name="qty"]');
-      if (qtyInput) {
-        const n = parseInt(qtyInput.value, 10);
-        if (!isNaN(n) && n > qty) return n;
-      }
-    }
-    return qty;
-  }
-  function extractProductData(el, fallbackCode, qtyRaw, person) {
-    var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
-    const clMatch = (_c2 = (_b2 = (_a2 = el == null ? void 0 : el.querySelector('[class*="details__cl"]')) == null ? void 0 : _a2.textContent) == null ? void 0 : _b2.match(/CL:\s*(\d+)/i)) == null ? void 0 : _c2[1];
-    const hrefMatch = (_f = (_e = (_d = el == null ? void 0 : el.querySelector('a[href*="/p"]')) == null ? void 0 : _d.getAttribute("href")) == null ? void 0 : _e.match(/-(\d+)\/p/i)) == null ? void 0 : _f[1];
-    const dpMatch = (_g = el == null ? void 0 : el.getAttribute("data-product-code")) == null ? void 0 : _g.split("_")[0];
-    const code = clMatch || hrefMatch || dpMatch || fallbackCode;
-    const name = ((_i = (_h = el == null ? void 0 : el.querySelector('[class*="details__descripcion"]')) == null ? void 0 : _h.textContent) == null ? void 0 : _i.trim()) || safeInnerText(el, ".product-name, h1, .product-details__name") || (el == null ? void 0 : el.getAttribute("data-product-name")) || "";
-    const price = ((_k = (_j = el == null ? void 0 : el.querySelector('[class*="dinero_precios__actual"]')) == null ? void 0 : _j.textContent) == null ? void 0 : _k.trim()) || ((_m = (_l = el == null ? void 0 : el.querySelector('[class*="puntos_valor-comercial__precio"]')) == null ? void 0 : _l.textContent) == null ? void 0 : _m.trim()) || safeInnerText(el, ".price, .product-price, [data-product-price]") || (el == null ? void 0 : el.getAttribute("data-product-price")) || "";
-    const catalogPriceRaw = ((_n = el == null ? void 0 : el.querySelector('[class*="dinero_precio-lista"]')) == null ? void 0 : _n.textContent) || "";
-    const catalogPrice = catalogPriceRaw.replace(/Precio lista/i, "").trim() || (el == null ? void 0 : el.getAttribute("data-product-catalog-price")) || "";
-    const brand = ((_p = (_o = el == null ? void 0 : el.querySelector('[class*="details__marca"]')) == null ? void 0 : _o.textContent) == null ? void 0 : _p.trim()) || (el == null ? void 0 : el.getAttribute("data-product-brand")) || "";
-    const qty = readQtyFromFormNear(el, Math.max(1, parseInt(qtyRaw, 10) || 1));
-    let image = "";
-    if (el) {
-      const newImg = el.querySelector('img[class*="heading_image__img"]');
-      if (newImg) image = newImg.getAttribute("src") || ((_q = newImg.getAttribute("srcset")) == null ? void 0 : _q.split(" ")[0]) || "";
-    }
-    if (!image && el) image = findProductImageUrl(el);
+  function extractFromSelectedCard(root, fallbackCode, qtyOverride, person) {
+    var _a, _b, _c, _d;
+    const card = root ? getSelectedProductCard(root) : null;
+    const code = (root ? getSelectedProductCl(root) : "") || normalizeCode(fallbackCode);
+    const name = ((_b = (_a = card == null ? void 0 : card.querySelector('[class*="selection-container__item__nombre"]')) == null ? void 0 : _a.textContent) == null ? void 0 : _b.trim()) || "";
+    const price = ((_d = (_c = card == null ? void 0 : card.querySelector('[class*="selection-container__item__data__precio"]')) == null ? void 0 : _c.textContent) == null ? void 0 : _d.trim()) || "";
+    const image = extractImageSrcFromElement(card);
+    const quantity = readVerifiedQty(root, qtyOverride);
     return {
       code,
       name,
       price,
-      catalogPrice,
-      brand,
-      category: (el == null ? void 0 : el.getAttribute("data-product-category")) || "",
-      variant: (el == null ? void 0 : el.getAttribute("data-product-variant")) || "",
-      offerType: (el == null ? void 0 : el.getAttribute("data-product-offer-type")) || "",
-      quantity: qty,
+      catalogPrice: "",
+      brand: "",
+      category: "",
+      variant: "",
+      offerType: "",
+      quantity,
       image,
       person
     };
   }
-  function captureProductData(quantity = 1) {
+  function extractFromTypeaheadOption(optionEl, fallbackCode, qtyOverride, person) {
+    var _a, _b, _c, _d;
+    const code = getOptionClCode(optionEl) || normalizeCode(fallbackCode);
+    const name = ((_b = (_a = optionEl.querySelector('[class*="buscador-option_option__content_item__nombre"]')) == null ? void 0 : _a.textContent) == null ? void 0 : _b.trim()) || "";
+    const price = ((_d = (_c = optionEl.querySelector('[class*="buscador-option_option__content_item__precio"]')) == null ? void 0 : _c.textContent) == null ? void 0 : _d.trim()) || "";
+    const image = extractImageSrcFromElement(optionEl);
+    return {
+      code,
+      name,
+      price,
+      catalogPrice: "",
+      brand: "",
+      category: "",
+      variant: "",
+      offerType: "",
+      quantity: Math.max(1, Math.floor(qtyOverride) || 1),
+      image,
+      person
+    };
+  }
+  function captureProductData(quantity = 1, rootEl) {
     const st = get();
-    const personFromLine = st.currentEntry.person || "";
-    const qtyFromLineRaw = st.currentEntry.qtyFromLine;
-    const codeFromLine = st.currentEntry.codeFromLine || "";
-    const el = findProductElementForCode(codeFromLine);
-    const productData = extractProductData(el, codeFromLine, qtyFromLineRaw ?? String(quantity), personFromLine);
-    let capturedProducts = st.capturedProducts.slice();
+    const person = st.currentEntry.person || "";
+    const fallbackCode = st.currentEntry.codeFromLine || "";
+    const parsedLineQty = Math.max(1, parseInt(st.currentEntry.qtyFromLine || "1", 10) || 1);
+    const targetQty = Math.max(1, Math.floor(quantity) || parsedLineQty);
+    const root = rootEl ?? getOrderBarRoot();
+    const productData = extractFromSelectedCard(root, fallbackCode, targetQty, person);
+    const capturedProducts = st.capturedProducts.slice();
     capturedProducts.push(productData);
     setCaptured(capturedProducts);
     showCapturedProducts();
+    return productData;
   }
-  function captureVisibleFromGrid() {
-    const cards = Array.from(document.querySelectorAll('[class*="product-item-card"], .js-nautilus-AddtoCart'));
-    let capturedProducts = get().capturedProducts.slice();
-    let added = 0;
-    cards.forEach((card) => {
-      const pd = extractProductData(card, "", "1", "");
-      if (!pd.code) return;
-      capturedProducts.push(pd);
-      added++;
-    });
-    if (added > 0) {
-      setCaptured(capturedProducts);
-      showCapturedProducts();
-      log("info", `Capturados ${added} productos visibles del grid`);
-      alert(`Capturados ${added} productos visibles`);
-    } else {
-      alert("No se encontraron productos visibles para capturar.");
-    }
-  }
-  function captureFailedProductData() {
+  function captureFailedProductData(sourceEl) {
     try {
       const st = get();
-      const personFromLine = st.currentEntry.person || "";
-      const qtyFromLineRaw = st.currentEntry.qtyFromLine || "1";
-      const codeFromLine = st.currentEntry.codeFromLine || "";
-      const el = findProductElementForCode(codeFromLine);
-      const productData = extractProductData(el, codeFromLine, qtyFromLineRaw, personFromLine);
-      let arr = st.failed.data.slice();
+      const person = st.currentEntry.person || "";
+      const qty = Math.max(1, parseInt(st.currentEntry.qtyFromLine || "1", 10) || 1);
+      const code = normalizeCode(st.currentEntry.codeFromLine || "");
+      let productData;
+      if (sourceEl && sourceEl.matches('li[role="option"]')) {
+        productData = extractFromTypeaheadOption(sourceEl, code, qty, person);
+      } else {
+        const root = getOrderBarRoot();
+        const selectedCl = root ? getSelectedProductCl(root) : "";
+        if (root && selectedCl && (!code || selectedCl === code)) {
+          productData = extractFromSelectedCard(root, code, qty, person);
+        } else {
+          productData = {
+            code,
+            name: "",
+            price: "",
+            catalogPrice: "",
+            brand: "",
+            category: "",
+            variant: "",
+            offerType: "",
+            quantity: qty,
+            image: "",
+            person
+          };
+        }
+      }
+      const arr = st.failed.data.slice();
       arr.push(productData);
       setFailed(st.failed.text, arr);
       showFailedProductsDetails();
       log("info", "Fallido capturado (datos)", productData);
+      return productData;
     } catch (e) {
       log("warn", "No fue posible capturar datos del fallido:", e);
+      return null;
     }
   }
+  function captureVisibleFromGrid() {
+    const root = getOrderBarRoot();
+    if (!root) {
+      alert("Abre la página de Realizar Pedido para capturar productos visibles.");
+      return;
+    }
+    const capturedProducts = get().capturedProducts.slice();
+    let added = 0;
+    if (getSelectedProductCard(root)) {
+      const pd = extractFromSelectedCard(root, "", 1, "");
+      if (pd.code) {
+        capturedProducts.push(pd);
+        added++;
+      }
+    } else {
+      const options = getTypeaheadOptions(root);
+      options.forEach((opt) => {
+        const pd = extractFromTypeaheadOption(opt, "", 1, "");
+        if (!pd.code) return;
+        capturedProducts.push(pd);
+        added++;
+      });
+    }
+    if (added > 0) {
+      setCaptured(capturedProducts);
+      showCapturedProducts();
+      log("info", `Capturados ${added} productos visibles en /realizar-pedido`);
+      alert(`Capturados ${added} productos visibles`);
+    } else {
+      alert("Busca o selecciona un producto en /realizar-pedido antes de capturar.");
+    }
+  }
+  function setReactInputValue(input, value) {
+    var _a;
+    input.focus();
+    const nativeSetter = (_a = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      "value"
+    )) == null ? void 0 : _a.set;
+    nativeSetter == null ? void 0 : nativeSetter.call(input, value);
+    const tracked = input;
+    if (tracked._valueTracker) {
+      tracked._valueTracker.setValue(value === "" ? "__nv_reset__" : "");
+    }
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  async function waitForCondition(predicate, { timeoutMs, intervalMs = 200, shouldAbort }) {
+    const deadline = Date.now() + Math.max(0, timeoutMs);
+    while (true) {
+      if (shouldAbort == null ? void 0 : shouldAbort()) return null;
+      const result = predicate();
+      if (result) return result;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return null;
+      await delay(Math.min(intervalMs, remaining));
+    }
+  }
+  async function clearSelectedProduct(root, opts = {}) {
+    if (!getSelectedProductCard(root) && getSearchInput(root)) {
+      return true;
+    }
+    const clearBtn = getClearSelectionButton(root);
+    if (!clearBtn) return false;
+    clearBtn.click();
+    const cleared = await waitForCondition(
+      () => !getSelectedProductCard(root) && Boolean(getSearchInput(root)),
+      {
+        timeoutMs: opts.timeoutMs ?? 4e3,
+        intervalMs: 150,
+        shouldAbort: opts.shouldAbort
+      }
+    );
+    return Boolean(cleared);
+  }
+  async function clearSearchInput(root) {
+    const input = getSearchInput(root);
+    if (!input || input.value === "") return;
+    setReactInputValue(input, "");
+    await delay(150);
+  }
+  function readQtyValue(qtyInput, fallback = 1) {
+    const parsed = parseInt((qtyInput == null ? void 0 : qtyInput.value) || "", 10);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+  }
+  async function adjustQuantity(root, targetQty, shouldAbort) {
+    const desired = Math.max(1, Math.min(999, Math.floor(targetQty) || 1));
+    const qtyInput = getQtyInput(root);
+    if (desired <= 1) {
+      return readQtyValue(qtyInput, 1);
+    }
+    const plusBtn = getQtyIncrementButton(root);
+    if (plusBtn && !plusBtn.disabled) {
+      let steps = 0;
+      const maxSteps = desired + 2;
+      while (readQtyValue(qtyInput, 1) < desired && !plusBtn.disabled && steps < maxSteps) {
+        if (shouldAbort == null ? void 0 : shouldAbort()) break;
+        plusBtn.click();
+        steps++;
+        await randomDelay(150, 250);
+      }
+      await randomDelay(250, 450);
+    }
+    const afterClickQty = readQtyValue(qtyInput, 1);
+    if (afterClickQty !== desired && qtyInput && !qtyInput.disabled && !(shouldAbort == null ? void 0 : shouldAbort())) {
+      setReactInputValue(qtyInput, String(desired));
+      qtyInput.blur();
+      await randomDelay(300, 500);
+    }
+    return readQtyValue(qtyInput, desired);
+  }
+  let keydownBound = false;
+  function installUiObserver(onReinject) {
+    var _a;
+    const target = document.body;
+    if (!target) return;
+    try {
+      window.__nvUiObserverPaused = false;
+    } catch (e) {
+      log("debug", "Error resetting observer pause flag", e);
+    }
+    try {
+      (_a = window.__nvUiObserver) == null ? void 0 : _a.disconnect();
+    } catch (e) {
+      log("debug", "Error disconnecting observer", e);
+    }
+    const mo = new MutationObserver(() => {
+      if (window.__nvUiObserverPaused || window.__nvUiObserverTimer) return;
+      window.__nvUiObserverTimer = window.setTimeout(() => {
+        try {
+          window.__nvUiObserverTimer = null;
+        } catch (e) {
+          log("debug", "Error clearing observer timer", e);
+        }
+        if (!document.getElementById("productsInputContainer") || !document.getElementById("minimizedBar")) {
+          log("debug", "UI/Barra no encontrada tras render SPA, reinsertando...");
+          try {
+            window.__nvUiObserverPaused = true;
+            onReinject();
+          } finally {
+            setTimeout(() => {
+              try {
+                window.__nvUiObserverPaused = false;
+              } catch (e) {
+                log("debug", "Error unpausing observer", e);
+              }
+            }, 0);
+          }
+        }
+      }, 250);
+    });
+    try {
+      window.__nvUiObserver = mo;
+      window.__nvUiObserverTarget = target;
+      window.__nvUiObserverOpts = { childList: true, subtree: true };
+    } catch (e) {
+      log("debug", "Error exposing observer to global", e);
+    }
+    mo.observe(target, { childList: true, subtree: true });
+  }
+  function registerKeyboardShortcuts(onCapture, onResetUi) {
+    if (keydownBound) return;
+    keydownBound = true;
+    document.addEventListener("keydown", (e) => {
+      if (e.altKey && e.code === "KeyC") {
+        e.preventDefault();
+        onCapture();
+      }
+      if (e.altKey && e.code === "KeyR") {
+        e.preventDefault();
+        onResetUi();
+      }
+    });
+  }
   const LOGP = "[NV TM]";
-  async function processNextProduct() {
-    var _a2, _b2, _c2;
-    if (!((_a2 = get()) == null ? void 0 : _a2.flags.isAddingProducts)) return;
-    const products = get().queue.products;
+  let activeRunId = 0;
+  function isRunActive(runId) {
+    var _a;
+    return runId === activeRunId && Boolean((_a = get()) == null ? void 0 : _a.flags.isAddingProducts);
+  }
+  function recordFailedLine(rawLine, sourceEl) {
+    const st = get();
+    const failedText = `${st.failed.text || ""}${rawLine}
+`;
+    setFailed(failedText, st.failed.data);
+    captureFailedProductData(sourceEl);
+    showFailedProductsDetails();
+  }
+  function advanceQueue() {
+    const st = get();
+    const nextQueue = st.queue.products.slice();
+    nextQueue.shift();
+    setQueue(nextQueue);
+    injectUI(appCallbacks);
+  }
+  async function failAndAdvance(runId, rawLine, message, sourceEl, root) {
+    recordFailedLine(rawLine, sourceEl);
+    reportError(message, { ui: true, level: "warn", timeoutMs: 4500 });
+    if (root) {
+      await clearSelectedProduct(root, { timeoutMs: 2500, shouldAbort: () => !isRunActive(runId) });
+      await clearSearchInput(root);
+    }
+    if (!isRunActive(runId)) return;
+    advanceQueue();
+    await randomDelay(500, 900);
+    await processNextProduct(runId);
+  }
+  async function processNextProduct(runId = activeRunId) {
+    if (!isRunActive(runId)) return;
+    const st = get();
+    const products = st.queue.products;
     if (products.length === 0) {
       setFlags({ isAddingProducts: false });
       injectUI(appCallbacks);
       alert("¡Todos los productos de la cola han sido procesados!");
       return;
     }
-    const { code, quantity, person } = parseEntryLine(products[0]);
+    const rawLine = products[0];
+    const { code, quantity, person } = parseEntryLine(rawLine);
     if (!code) {
-      handleError("Código de producto inválido.");
+      handleError("Código de producto inválido en la cola.");
       return;
     }
-    setCurrentEntry({ person: person || "", qtyFromLine: String(quantity || "1"), codeFromLine: String(code || "") });
-    console.log(LOGP, `Procesando producto código ${code} cantidad ${quantity} persona "${person}"`);
-    const searchToggleBtn = document.querySelector('button.site-header-content-ecommerce_option--search__lBgAH, button[aria-label*="buscador"]');
-    let searchInput = document.querySelector('[data-testid="buscador-input"]');
-    if (!searchInput && searchToggleBtn) {
-      console.log(LOGP, "Buscador oculto, expandiendo...");
-      searchToggleBtn.click();
-      await randomDelay(300, 600);
-      searchInput = document.querySelector('[data-testid="buscador-input"]');
-    }
-    if (searchInput) {
-      const nativeInputValueSetter = (_b2 = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")) == null ? void 0 : _b2.set;
-      nativeInputValueSetter == null ? void 0 : nativeInputValueSetter.call(searchInput, code);
-      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
-      searchInput.dispatchEvent(new Event("change", { bubbles: true }));
-      const searchBtn = ((_c2 = searchInput.form) == null ? void 0 : _c2.querySelector('button[type="submit"]')) || document.querySelector("button.buscador-input_form__btn__Ha2rK");
-      if (searchBtn) searchBtn.click();
-      else if (searchInput.form) searchInput.form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      setTimeout(() => checkForProductButton(0).catch((e) => log("error", "Error en búsqueda de botón asíncrona", e)), 2e3);
-    } else {
-      const baseUrl = window.location.origin.includes("oficinavirtual.novaventa.com") ? "https://oficinavirtual.novaventa.com/search" : "https://comercio.novaventa.com.co/nautilusb2bstorefront/nautilus/es/COP/search";
-      window.location.href = `${baseUrl}/?text=${encodeURIComponent(code)}`;
-    }
-  }
-  async function checkForProductButton(attempts = 0) {
-    var _a2, _b2;
-    if (!((_a2 = get()) == null ? void 0 : _a2.flags.isAddingProducts)) return;
-    if (window.location.href.includes("/homepage")) {
-      handleError("Navegación incorrecta, redirigido a la página de inicio.");
+    if (!isOrderEntryPage()) {
+      handleError("Abre https://oficinavirtual.novaventa.com/realizar-pedido para ejecutar la automatización.");
       return;
     }
-    const products = get().queue.products.slice();
-    if (!products.length) {
-      setFlags({ isAddingProducts: false });
+    const root = getOrderBarRoot();
+    if (!root) {
+      handleError("No se encontró la barra de búsqueda de pedidos en /realizar-pedido.");
       return;
     }
-    const { code, quantity: quantitySpecified } = parseEntryLine(products[0] || "");
-    const quantity = (quantitySpecified || "1").trim();
-    const buttonToClick = getExactAddToCartButton(code);
-    if (buttonToClick) {
-      console.log(LOGP, "Botón encontrado, intentando agregar al carrito.");
-      const quantityInt = Math.max(1, parseInt(quantity, 10) || 1);
-      captureProductData(quantityInt);
-      if (quantityInt > 1) {
-        const card = buttonToClick.closest('[class*="product-item-card"], .cardproduct, .product-main, .product-details');
-        const qtyInput = card == null ? void 0 : card.querySelector('input[data-testid="numeric-up-down-input"], input.qtyList, input[name="qty"]');
-        const plusBtn = card ? Array.from(card.querySelectorAll("button")).find((b) => b.querySelector(".fa-plus") || b.getAttribute("data-testid") === "numeric-up-down__down") : null;
-        if (plusBtn && !plusBtn.disabled) {
-          console.log(LOGP, "Ajustando cantidad mediante botón (+).");
-          for (let i = 1; i < quantityInt; i++) {
-            if (plusBtn.disabled) break;
-            plusBtn.click();
-            await randomDelay(150, 250);
-          }
-          await randomDelay(300, 500);
-        } else if (qtyInput && !qtyInput.disabled) {
-          qtyInput.focus();
-          const setter = (_b2 = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")) == null ? void 0 : _b2.set;
-          setter == null ? void 0 : setter.call(qtyInput, quantityInt.toString());
-          const tracker = qtyInput._valueTracker;
-          if (tracker) tracker.setValue("");
-          qtyInput.dispatchEvent(new Event("input", { bubbles: true }));
-          qtyInput.dispatchEvent(new Event("change", { bubbles: true }));
-          qtyInput.blur();
-          await randomDelay(400, 700);
-        } else if (!qtyInput) {
-          console.warn(LOGP, "Controles no encontrados, usando clics múltiples en Agregar (fallback).");
-          for (let i = 1; i < quantityInt; i++) {
-            if (buttonToClick.disabled) break;
-            buttonToClick.click();
-            await randomDelay(1200, 2200);
-          }
-        }
-      }
-      if (!buttonToClick.disabled) {
-        buttonToClick.click();
-      } else {
-        console.warn(LOGP, "El botón de Agregar se deshabilitó, omitiendo clic final.");
-      }
-      await randomDelay(2500, 3500);
-      console.log(LOGP, "Producto agregado correctamente al carrito.");
-      products.shift();
-      setQueue(products);
-      processNextProduct().catch((e) => log("error", "Error al procesar siguiente producto", e));
-    } else {
-      if (attempts < 10) {
-        console.warn(LOGP, `Intento ${attempts}: Botón AddToCart no encontrado. Reintentando...`);
-        let isSkipped = false;
-        try {
-          setCooldown(`Buscando Botón (intento ${attempts + 1}/10)`, 1500, () => {
-            isSkipped = true;
-            try {
-              const products2 = get().queue.products.slice();
-              const skipped = products2.shift();
-              setQueue(products2);
-              const st = get();
-              setFailed((st.failed.text || "") + (skipped || "") + "\n", st.failed.data);
-              try {
-                captureFailedProductData();
-              } catch (e) {
-                log("warn", "Failed to capture skipped product data", e);
-              }
-              reportError(`Producto saltado: ${skipped || ""}`, { ui: true, level: "warn", timeoutMs: 3e3 });
-            } catch (e) {
-              log("warn", "Failed to process skipped product", e);
-            }
-            hideCooldown();
-            processNextProduct().catch((e) => log("error", "Error al avanzar tras salto manual", e));
-          });
-        } catch (e) {
-          log("debug", "Error during cooldown setup", e);
-        }
-        setTimeout(() => {
-          var _a3;
-          if (isSkipped) return;
-          hideCooldown();
-          if ((_a3 = get()) == null ? void 0 : _a3.flags.isAddingProducts) {
-            checkForProductButton(attempts + 1).catch((e) => log("error", "Error en reintento de botón", e));
-          }
-        }, 1500);
-      } else {
-        try {
-          const hints = {
-            url: location.href,
-            onGrid: !!document.querySelector('.cardproduct, [class*="cardproduct"]'),
-            onDetail: !!document.querySelector(".product-main, .product-details, .js-nautilus-AddtoCart"),
-            hasForm: !!document.querySelector("form.add_to_cart_form")
-          };
-          reportError("No se encontró el botón de Agregar al carrito. ¿Estás en la página de detalle?", { ctx: hints, ui: true, level: "warn", timeoutMs: 7e3 });
-        } catch (e) {
-          log("debug", "Failed to generate hints for error report", e);
-        }
-        const products2 = get().queue.products.slice();
-        const failedProduct = products2.shift();
-        setQueue(products2);
-        const st = get();
-        const failedText = (st.failed.text || "") + (failedProduct || "") + "\n";
-        setFailed(failedText, st.failed.data);
-        showFailedProductsDetails();
-        try {
-          captureFailedProductData();
-        } catch (e) {
-          log("warn", "Failed to capture failed product data", e);
-        }
-        console.error(LOGP, "Botón AddToCart no encontrado tras múltiples intentos.");
-        processNextProduct().catch((e) => log("error", "Error al avanzar tras fallo de botón", e));
+    const shouldAbort = () => !isRunActive(runId);
+    const expectedCode = normalizeCode(code);
+    setCurrentEntry({
+      person: person || "",
+      qtyFromLine: String(quantity || "1"),
+      codeFromLine: expectedCode
+    });
+    log("info", `Procesando código ${expectedCode} cantidad ${quantity} persona "${person}"`);
+    if (getOrderBarState(root) === "selected") {
+      const cleared = await clearSelectedProduct(root, { timeoutMs: 4e3, shouldAbort });
+      if (shouldAbort()) return;
+      if (!cleared) {
+        handleError("No se pudo limpiar el producto seleccionado anterior.");
+        return;
       }
     }
+    await clearSearchInput(root);
+    await waitForCondition(
+      () => !hasNoResults(root) && getTypeaheadOptions(root).length === 0,
+      { timeoutMs: 1200, intervalMs: 100, shouldAbort }
+    );
+    if (shouldAbort()) return;
+    const searchInput = getSearchInput(root);
+    if (!searchInput) {
+      await failAndAdvance(runId, rawLine, `Buscador no disponible para ${expectedCode}`, null, root);
+      return;
+    }
+    setReactInputValue(searchInput, expectedCode);
+    let skipped = false;
+    let searchResult = null;
+    try {
+      setCooldown(`Buscando código ${expectedCode}...`, 1e4, () => {
+        skipped = true;
+      });
+      searchResult = await waitForCondition(
+        () => {
+          if (hasNoResults(root)) return { kind: "no_results" };
+          const matched = findTypeaheadOptionByCode(root, expectedCode);
+          return matched ? { kind: "found", option: matched } : null;
+        },
+        {
+          timeoutMs: 1e4,
+          intervalMs: 250,
+          shouldAbort: () => skipped || shouldAbort()
+        }
+      );
+    } finally {
+      hideCooldown();
+    }
+    if (shouldAbort()) return;
+    if (skipped || !searchResult || searchResult.kind === "no_results") {
+      const reason = skipped ? `Producto saltado: ${expectedCode}` : (searchResult == null ? void 0 : searchResult.kind) === "no_results" ? `Sin resultados para el código: ${expectedCode}` : `Tiempo agotado esperando resultado para: ${expectedCode}`;
+      await failAndAdvance(runId, rawLine, reason, null, root);
+      return;
+    }
+    const matchedOption = searchResult.option;
+    if (isTypeaheadOptionOutOfStock(matchedOption)) {
+      await failAndAdvance(runId, rawLine, `Producto agotado: ${expectedCode}`, matchedOption, root);
+      return;
+    }
+    const optionBtn = getOptionButton(matchedOption);
+    if (!optionBtn || optionBtn.disabled) {
+      await failAndAdvance(runId, rawLine, `Opción no seleccionable para ${expectedCode}`, matchedOption, root);
+      return;
+    }
+    optionBtn.click();
+    const addReadyBtn = await waitForCondition(
+      () => {
+        if (!getSelectedProductCard(root)) return null;
+        if (getSelectedProductCl(root) !== expectedCode) return null;
+        const btn = getAddProductButton(root);
+        return btn && !btn.disabled ? btn : null;
+      },
+      { timeoutMs: 6e3, intervalMs: 150, shouldAbort }
+    );
+    if (shouldAbort()) return;
+    if (!addReadyBtn) {
+      const fallbackEl = getSelectedProductCard(root) || matchedOption;
+      await failAndAdvance(runId, rawLine, `No se habilitó Agregar Producto para ${expectedCode}`, fallbackEl, root);
+      return;
+    }
+    const quantityInt = Math.max(1, parseInt(quantity || "1", 10) || 1);
+    const finalQty = quantityInt > 1 ? await adjustQuantity(root, quantityInt, shouldAbort) : 1;
+    if (shouldAbort()) return;
+    const verifiedCl = getSelectedProductCl(root);
+    const finalAddBtn = getAddProductButton(root);
+    if (verifiedCl !== expectedCode || !finalAddBtn || finalAddBtn.disabled) {
+      await failAndAdvance(
+        runId,
+        rawLine,
+        `Verificación final fallida para ${expectedCode} (CL activo: ${verifiedCl || "ninguno"})`,
+        getSelectedProductCard(root),
+        root
+      );
+      return;
+    }
+    captureProductData(finalQty, root);
+    finalAddBtn.click();
+    const resetDone = await waitForCondition(
+      () => !getSelectedProductCard(root) && Boolean(getSearchInput(root)),
+      { timeoutMs: 8e3, intervalMs: 200, shouldAbort }
+    );
+    if (shouldAbort()) return;
+    if (!resetDone) {
+      log("warn", `La barra no volvió automáticamente a Estado 1 tras agregar ${expectedCode}`);
+    }
+    await randomDelay(1800, 3e3);
+    if (shouldAbort()) return;
+    log("info", `Producto ${expectedCode} (x${finalQty}) agregado correctamente.`);
+    advanceQueue();
+    await processNextProduct(runId);
   }
   function handleError(errorMessage) {
+    activeRunId++;
+    hideCooldown();
     reportError(errorMessage, { ui: true, level: "error" });
     console.error(LOGP, errorMessage);
     setFlags({ isAddingProducts: false });
@@ -2052,12 +2257,16 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
   }
   const appCallbacks = {
     onStartAdding: (text) => {
+      activeRunId++;
+      const runId = activeRunId;
       setFlags({ isAddingProducts: true });
       setQueue(text.split("\n").map((s) => s.trim()).filter(Boolean));
       injectUI(appCallbacks);
-      processNextProduct().catch((e) => log("error", "Error iniciando proceso maestro", e));
+      processNextProduct(runId).catch((e) => log("error", "Error iniciando proceso maestro", e));
     },
     onStopAdding: () => {
+      activeRunId++;
+      hideCooldown();
       setFlags({ isAddingProducts: false });
       injectUI(appCallbacks);
       alert("Automatización detenida por el usuario.");
@@ -2077,75 +2286,27 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
     onCaptureVisible: captureVisibleFromGrid
   };
   (async () => {
-    var _a2;
     try {
       init();
       await waitForBody();
-      console.log(LOGP, "Arrancando en", location.href);
+      log("info", "Arrancando en", location.href);
       injectUI(appCallbacks);
       setTimeout(() => injectUI(appCallbacks), 1200);
       setTimeout(() => {
-        var _a3;
-        if ((_a3 = get()) == null ? void 0 : _a3.flags.isAddingProducts) checkForProductButton().catch((e) => log("error", "Error en reanudación asíncrona", e));
+        var _a;
+        if (((_a = get()) == null ? void 0 : _a.flags.isAddingProducts) && isOrderEntryPage()) {
+          activeRunId++;
+          processNextProduct(activeRunId).catch((e) => log("error", "Error en reanudación asíncrona", e));
+        }
       }, 1500);
-      try {
-        window.__nvUiObserverPaused = false;
-      } catch (e) {
-        log("debug", "Error resetting observer pause flag", e);
-      }
-      try {
-        (_a2 = window.__nvUiObserver) == null ? void 0 : _a2.disconnect();
-      } catch (e) {
-        log("debug", "Error disconnecting observer", e);
-      }
-      const mo = new MutationObserver(() => {
-        if (window.__nvUiObserverPaused) return;
-        if (window.__nvUiObserverTimer) return;
-        window.__nvUiObserverTimer = window.setTimeout(() => {
-          try {
-            window.__nvUiObserverTimer = null;
-          } catch (e) {
-            log("debug", "Error clearing timer flag", e);
-          }
-          if (!document.getElementById("productsInputContainer") || !document.getElementById("minimizedBar")) {
-            console.log(LOGP, "UI/Barra no encontrada, reinsertando...");
-            try {
-              window.__nvUiObserverPaused = true;
-              injectUI(appCallbacks);
-            } finally {
-              setTimeout(() => {
-                try {
-                  window.__nvUiObserverPaused = false;
-                } catch (e) {
-                  log("debug", "Error resetting observer pause flag", e);
-                }
-              }, 0);
-            }
-          }
-        }, 250);
-      });
-      try {
-        window.__nvUiObserver = mo;
-        window.__nvUiObserverTarget = document.documentElement;
-        window.__nvUiObserverOpts = { childList: true, subtree: true };
-      } catch (e) {
-        log("debug", "Error exposing observer to global", e);
-      }
-      mo.observe(document.documentElement, { childList: true, subtree: true });
-      document.addEventListener("keydown", (e) => {
-        var _a3, _b2;
-        if (e.altKey && e.code === "KeyC") {
-          e.preventDefault();
-          captureVisibleFromGrid();
-        }
-        if (e.altKey && e.code === "KeyR") {
-          e.preventDefault();
-          (_a3 = document.getElementById("productsInputContainer")) == null ? void 0 : _a3.remove();
-          (_b2 = document.getElementById("minimizedBar")) == null ? void 0 : _b2.remove();
-          setUI({ isMinimized: false, windowPosition: null, isPinned: false });
-          injectUI(appCallbacks);
-          alert("UI reiniciada (Alt+R).");
-        }
+      installUiObserver(() => injectUI(appCallbacks));
+      registerKeyboardShortcuts(captureVisibleFromGrid, () => {
+        var _a, _b;
+        (_a = document.getElementById("productsInputContainer")) == null ? void 0 : _a.remove();
+        (_b = document.getElementById("minimizedBar")) == null ? void 0 : _b.remove();
+        setUI({ isMinimized: false, windowPosition: null, isPinned: false });
+        injectUI(appCallbacks);
+        alert("UI reiniciada (Alt+R).");
       });
     } catch (e) {
       console.error(LOGP, "Fallo de arranque:", e);

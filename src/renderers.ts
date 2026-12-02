@@ -1,4 +1,4 @@
-﻿﻿import { toMoney, parsePrice } from './utils.js';
+import { toMoney, parsePrice } from './utils.js';
 
 export function renderSummary(totalQty: number, totalValueNumber: number){
     const summary = document.createElement('div');
@@ -99,17 +99,19 @@ export function renderProductItem(p: Product, index: number, labelOrOpts?: strin
     }
     right.appendChild(pPrice);
 
-    const pCat = document.createElement('p');
-    const sCat = document.createElement('strong');
-    sCat.textContent = 'Categoria:';
-    pCat.appendChild(sCat);
-    pCat.appendChild(document.createTextNode(' ' + String(p.category ?? '')));
-    pCat.appendChild(document.createTextNode('  '));
-    const sOff = document.createElement('strong');
-    sOff.textContent = 'Oferta:';
-    pCat.appendChild(sOff);
-    pCat.appendChild(document.createTextNode(' ' + String(p.offerType ?? '')));
-    right.appendChild(pCat);
+    if (p.category || p.offerType) {
+      const pCat = document.createElement('p');
+      const sCat = document.createElement('strong');
+      sCat.textContent = 'Categoria:';
+      pCat.appendChild(sCat);
+      pCat.appendChild(document.createTextNode(' ' + String(p.category ?? '')));
+      pCat.appendChild(document.createTextNode('  '));
+      const sOff = document.createElement('strong');
+      sOff.textContent = 'Oferta:';
+      pCat.appendChild(sOff);
+      pCat.appendChild(document.createTextNode(' ' + String(p.offerType ?? '')));
+      right.appendChild(pCat);
+    }
 
     return item;
   };

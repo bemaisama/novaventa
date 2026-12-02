@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as U from '../src/utils.js';
 
 describe('parseEntryLine', () => {
@@ -21,5 +21,30 @@ describe('parseEntryLine', () => {
   it('maneja entradas vacías o inválidas de forma segura', () => {
     expect(U.parseEntryLine('')).toEqual({ code: '', quantity: '1', person: '' });
     expect(U.parseEntryLine('   ')).toEqual({ code: '', quantity: '1', person: '' });
+  });
+});
+
+describe('parsePrice (es-CO)', () => {
+  const cases: Array<[string, number]> = [
+    ['$42.500', 42500],
+    ['$21.000', 21000],
+    ['$ 12.345', 12345],
+    ['COP 12.345', 12345],
+    ['12.345,67', 12345.67],
+    ['12,345.67', 12345.67],
+    ['12 345', 12345],
+    ["12'345", 12345],
+    ['12.345.678', 12345678],
+    ['12,345,678', 12345678],
+    ['(12.345)', -12345],
+    ['-12.345', -12345],
+    ['12,34', 12.34],
+    ['12.3', 12.3],
+    ['0', 0],
+    ['', 0],
+  ];
+
+  it.each(cases)('parses %j as %s', (input, expected) => {
+    expect(U.parsePrice(input)).toBeCloseTo(expected, 6);
   });
 });

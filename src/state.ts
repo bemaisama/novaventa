@@ -1,44 +1,63 @@
-
 import { log } from './utils.js';
 
 const VERSION = 1;
 const KEY = 'nv_state';
-let suspendHook = false;
+const LEGACY_KEYS = [
+  'isMinimized', 'isPinned', 'windowPosition', 'isAddingProducts',
+  'products', 'capturedProducts', 'failedProducts', 'failedProductsData',
+  'currentPerson', 'currentQtyFromLine', 'currentCodeFromLine', 'nv_log_level',
+] as const;
+
 let currentState: AppState | null = null;
 
-// Keep references to original Storage methods to avoid recursion
-const _Storage = typeof Storage !== 'undefined' ? Storage : null;
-const orig = {
-  setItem: _Storage?.prototype?.setItem || null,
-  getItem: _Storage?.prototype?.getItem || null,
-  removeItem: _Storage?.prototype?.removeItem || null
-};
-
-function getStorage(key: string) {
+function getStorage(key: string): string | null {
   if (typeof GM_getValue !== 'undefined') {
     try {
-      const val = GM_getValue(key);
-      if (val !== undefined) return val;
-    } catch (e) { log('warn', `GM_getValue error for ${key}`, e); }
+      const val = GM_getValue<unknown>(key);
+      if (val !== undefined && val !== null) return String(val);
+    } catch (e) {
+      log('warn', `GM_getValue error for ${key}`, e);
+    }
   }
-  try { return localStorage.getItem(key); } catch (e) { return null; }
+  try {
+    return localStorage.getItem(key);
+  } catch (e) {
+    log('warn', `localStorage getItem failed for ${key}`, e);
+    return null;
+  }
 }
 
-function setStorage(key: string, val: string) {
+function setStorage(key: string, val: string): void {
   if (typeof GM_setValue !== 'undefined') {
-    try { GM_setValue(key, val); } catch (e) { log('warn', `GM_setValue error for ${key}`, e); }
+    try {
+      GM_setValue(key, val);
+    } catch (e) {
+      log('warn', `GM_setValue error for ${key}`, e);
+    }
   }
-  try { localStorage.setItem(key, val); } catch (e) { log('error', `localStorage setItem failed for ${key}`, e); }
+  try {
+    localStorage.setItem(key, val);
+  } catch (e) {
+    log('error', `localStorage setItem failed for ${key}`, e);
+  }
 }
 
-function removeStorage(key: string) {
+function removeStorage(key: string): void {
   if (typeof GM_deleteValue !== 'undefined') {
-    try { GM_deleteValue(key); } catch (e) { log('warn', `GM_deleteValue error for ${key}`, e); }
+    try {
+      GM_deleteValue(key);
+    } catch (e) {
+      log('warn', `GM_deleteValue error for ${key}`, e);
+    }
   }
-  try { localStorage.removeItem(key); } catch (e) { log('warn', `localStorage removeItem failed for ${key}`, e); }
+  try {
+    localStorage.removeItem(key);
+  } catch (e) {
+    log('warn', `localStorage removeItem failed for ${key}`, e);
+  }
 }
 
-function migrateLocalStorageToGM() {
+function migrateLocalStorageToGM(): void {
   if (typeof GM_getValue === 'undefined' || typeof GM_setValue === 'undefined') return;
   try {
     if (!GM_getValue(KEY)) {
@@ -48,53 +67,59 @@ function migrateLocalStorageToGM() {
         GM_setValue(KEY, localData);
         migrated = true;
       }
-      const legacyKeys = [
-        'isMinimized', 'isPinned', 'windowPosition', 'isAddingProducts',
-        'products', 'capturedProducts', 'failedProducts', 'failedProductsData',
-        'currentPerson', 'currentQtyFromLine', 'currentCodeFromLine', 'nv_log_level'
-      ];
-      legacyKeys.forEach(k => {
+      LEGACY_KEYS.forEach(k => {
         const v = localStorage.getItem(k);
-        if (v !== null) { GM_setValue(k, v); migrated = true; }
+        if (v !== null) {
+          GM_setValue(k, v);
+          migrated = true;
+        }
       });
       if (migrated) log('info', 'Estado migrado de localStorage a Tampermonkey (GM_setValue)');
     }
-  } catch (e) { log('error', 'Fallo al migrar datos a GM_setValue', e); }
-}
-
-function readLegacyJSON(key: string, fallback: any) {
-  try { 
-    const v = getStorage(key); 
-    return v ? JSON.parse(v) : fallback; 
-  } catch (e) { 
-    log('warn', `Parse error for legacy key ${key}`, e);
-    return fallback; 
+  } catch (e) {
+    log('error', 'Fallo al migrar datos a GM_setValue', e);
   }
 }
 
-function readLegacyString(key: string, fallback: string) {
+function readLegacyJSON<T>(key: string, fallback: T): T {
+  try {
+    const v = getStorage(key);
+    return v ? (JSON.parse(v) as T) : fallback;
+  } catch (e) {
+    log('warn', `Parse error for legacy key ${key}`, e);
+    return fallback;
+  }
+}
+
+function readLegacyString(key: string, fallback: string): string {
   try {
     const v = getStorage(key);
     return v == null ? fallback : String(v);
-  } catch (e) { return fallback; }
+  } catch (e) {
+    log('debug', `Read string fallback for legacy key ${key}`, e);
+    return fallback;
+  }
 }
 
-function readLegacyBool(key: string, fallback: boolean) {
+function readLegacyBool(key: string, fallback: boolean): boolean {
   try {
     const v = getStorage(key);
-    return v == null ? fallback : (String(v) === 'true');
-  } catch (e) { return fallback; }
+    return v == null ? fallback : String(v) === 'true';
+  } catch (e) {
+    log('debug', `Read bool fallback for legacy key ${key}`, e);
+    return fallback;
+  }
 }
 
-function legacyToState() {
+function legacyToState(): AppState {
   const productsStr = readLegacyString('products', '');
   const products = productsStr.split('\n').map(s => s.trim()).filter(Boolean);
-  const capturedProducts = readLegacyJSON('capturedProducts', []) || [];
+  const capturedProducts = readLegacyJSON<Product[]>('capturedProducts', []) || [];
   const failedText = readLegacyString('failedProducts', '');
-  const failedData = readLegacyJSON('failedProductsData', []) || [];
+  const failedData = readLegacyJSON<Product[]>('failedProductsData', []) || [];
   const isMinimized = readLegacyBool('isMinimized', false);
   const isPinned = readLegacyBool('isPinned', false);
-  const windowPosition = readLegacyJSON('windowPosition', null);
+  const windowPosition = readLegacyJSON<UIState['windowPosition']>('windowPosition', null);
   const isAddingProducts = readLegacyBool('isAddingProducts', false);
   const currentPerson = readLegacyString('currentPerson', '');
   const currentQtyFromLine = readLegacyString('currentQtyFromLine', '1');
@@ -107,183 +132,145 @@ function legacyToState() {
     queue: { products },
     capturedProducts,
     failed: { text: failedText, data: failedData },
-    currentEntry: { person: currentPerson, qtyFromLine: currentQtyFromLine, codeFromLine: currentCodeFromLine }
+    currentEntry: {
+      person: currentPerson,
+      qtyFromLine: currentQtyFromLine,
+      codeFromLine: currentCodeFromLine,
+    },
   };
 }
 
-function migrate(data: any): AppState {
-  if (!data || typeof data !== 'object') return legacyToState();
-  if (!('version' in data)) data.version = 0;
-  // future migrations go here
-  if (data.version < 1) {
-    data.version = 1;
-    data.ui = data.ui || { isMinimized: false, isPinned: false, windowPosition: null };
-    data.flags = data.flags || { isAddingProducts: false };
-    data.queue = data.queue || { products: [] };
-    data.capturedProducts = data.capturedProducts || [];
-    data.failed = data.failed || { text: '', data: [] };
-    data.currentEntry = data.currentEntry || { person: '', qtyFromLine: '1', codeFromLine: '' };
-  }
-  return data;
+function createEmptyState(): AppState {
+  return {
+    version: VERSION,
+    ui: { isMinimized: false, isPinned: false, windowPosition: null },
+    flags: { isAddingProducts: false },
+    queue: { products: [] },
+    capturedProducts: [],
+    failed: { text: '', data: [] },
+    currentEntry: { person: '', qtyFromLine: '1', codeFromLine: '' },
+  };
 }
 
-function stateToLegacy(data: AppState | null) {
-  if (!data) return;
-  try {
-    suspendHook = true;
-    const st = data;
-    const join = (arr: any) => (Array.isArray(arr) ? arr.join('\n') : '');
-    setStorage('isMinimized', st.ui?.isMinimized ? 'true' : 'false');
-    setStorage('isPinned', st.ui?.isPinned ? 'true' : 'false');
-    if (st.ui?.windowPosition != null) {
-      setStorage('windowPosition', JSON.stringify(st.ui.windowPosition));
-    } else {
-      removeStorage('windowPosition');
-    }
-    setStorage('isAddingProducts', st.flags?.isAddingProducts ? 'true' : 'false');
-    setStorage('products', join(st.queue?.products));
-    setStorage('capturedProducts', JSON.stringify(st.capturedProducts || []));
-    setStorage('failedProducts', typeof st.failed?.text === 'string' ? st.failed.text : '');
-    setStorage('failedProductsData', JSON.stringify(st.failed?.data || []));
-    setStorage('currentPerson', st.currentEntry?.person || '');
-    setStorage('currentQtyFromLine', st.currentEntry?.qtyFromLine || '1');
-    setStorage('currentCodeFromLine', st.currentEntry?.codeFromLine || '');
-  } catch (e) {
-    log('error', 'Failed to save legacy state', e);
-  } finally {
-    suspendHook = false;
-  }
+function migrate(raw: unknown): AppState {
+  if (!raw || typeof raw !== 'object') return legacyToState();
+  const data = raw as Partial<AppState>;
+  return {
+    version: VERSION,
+    ui: {
+      isMinimized: Boolean(data.ui?.isMinimized),
+      isPinned: Boolean(data.ui?.isPinned),
+      windowPosition: data.ui?.windowPosition ?? null,
+    },
+    flags: {
+      isAddingProducts: Boolean(data.flags?.isAddingProducts),
+    },
+    queue: {
+      products: Array.isArray(data.queue?.products) ? data.queue.products.slice() : [],
+    },
+    capturedProducts: Array.isArray(data.capturedProducts) ? data.capturedProducts.slice() : [],
+    failed: {
+      text: typeof data.failed?.text === 'string' ? data.failed.text : '',
+      data: Array.isArray(data.failed?.data) ? data.failed.data.slice() : [],
+    },
+    currentEntry: {
+      person: String(data.currentEntry?.person || ''),
+      qtyFromLine: String(data.currentEntry?.qtyFromLine || '1'),
+      codeFromLine: String(data.currentEntry?.codeFromLine || ''),
+    },
+  };
 }
 
-function saveAggregate(data: AppState) {
+function saveAggregate(data: AppState): void {
   try {
-    suspendHook = true;
     setStorage(KEY, JSON.stringify(data));
   } catch (e) {
     log('error', `Failed to save ${KEY} to Storage`, e);
-  } finally {
-    suspendHook = false;
   }
 }
 
-function handleLegacyWrite(key: string, value: string, removed: boolean) {
-  if (suspendHook || !currentState) return;
-  if (key === KEY) return; // ignore self
-  try {
-    const st = currentState;
-    switch (key) {
-      case 'isMinimized': st.ui.isMinimized = String(value) === 'true'; break;
-      case 'isPinned': st.ui.isPinned = String(value) === 'true'; break;
-      case 'windowPosition': st.ui.windowPosition = removed ? null : JSON.parse(String(value) || 'null'); break;
-      case 'isAddingProducts': st.flags.isAddingProducts = String(value) === 'true'; break;
-      case 'products': st.queue.products = removed ? [] : String(value || '').split('\n').map(s => s.trim()).filter(Boolean); break;
-      case 'capturedProducts': st.capturedProducts = removed ? [] : (JSON.parse(String(value || '[]')) || []); break;
-      case 'failedProducts': st.failed.text = removed ? '' : String(value || ''); break;
-      case 'failedProductsData': st.failed.data = removed ? [] : (JSON.parse(String(value || '[]')) || []); break;
-      case 'currentPerson': if (!st.currentEntry) st.currentEntry = { person: '', qtyFromLine: '1', codeFromLine: '' }; st.currentEntry.person = String(value || ''); break;
-      case 'currentQtyFromLine': if (!st.currentEntry) st.currentEntry = { person: '', qtyFromLine: '1', codeFromLine: '' }; st.currentEntry.qtyFromLine = String(value || '1'); break;
-      case 'currentCodeFromLine': if (!st.currentEntry) st.currentEntry = { person: '', qtyFromLine: '1', codeFromLine: '' }; st.currentEntry.codeFromLine = String(value || ''); break;
-      default: return; // unhandled key
-    }
-    saveAggregate(st);
-  } catch (e) {
-    log('warn', `Error handling legacy write for key: ${key}`, e);
-  }
-}
-
-function installHooks() {
-  if (!_Storage || !orig.setItem || !orig.removeItem) return;
-  try {
-    if (!_Storage.prototype.__nvHooked) {
-      Object.defineProperty(_Storage.prototype, '__nvHooked', { value: true, writable: false });
-      const newSet = function(this: Storage, key: string, val: string){
-        if (!orig.setItem) return;
-        const r = orig.setItem.call(this, key, val);
-        try { handleLegacyWrite(key, val, false); } catch (e) { log('debug', 'Hook newSet err', e); }
-        return r;
-      };
-      const newRemove = function(this: Storage, key: string){
-        if (!orig.removeItem) return;
-        const r = orig.removeItem.call(this, key);
-        try { handleLegacyWrite(key, '', true); } catch (e) { log('debug', 'Hook newRemove err', e); }
-        return r;
-      };
-      _Storage.prototype.setItem = newSet;
-      _Storage.prototype.removeItem = newRemove;
-    }
-  } catch (e) {
-    log('warn', 'Failed to install Storage hooks', e);
-  }
-}
-
-export function init() {
+export function init(): AppState {
   migrateLocalStorageToGM();
-  let st = null;
-  try { 
-    st = JSON.parse(getStorage(KEY) || 'null'); 
-  } catch (e) { 
+  let raw: unknown = null;
+  try {
+    const rawStr = getStorage(KEY);
+    raw = rawStr ? JSON.parse(rawStr) : null;
+  } catch (e) {
     log('warn', `Failed to parse aggregate state ${KEY}`, e);
-    st = null; 
+    raw = null;
   }
-  if (!st) st = legacyToState();
-  st = migrate(st);
+  const st = migrate(raw);
   currentState = st;
   saveAggregate(st);
-  stateToLegacy(st);
-  installHooks();
   return st;
 }
 
-export function get() { return currentState || null; }
-export function getUI() { return currentState?.ui || { isMinimized: false, isPinned: false, windowPosition: null }; }
-
-export function setUI(part: Partial<UIState>) {
-  const st = currentState || legacyToState();
-  st.ui = Object.assign({}, st.ui || {}, part || {});
-  currentState = st; saveAggregate(st); stateToLegacy(st);
+export function get(): AppState | null {
+  return currentState || null;
 }
 
-export function setFlags(part: Partial<AppState['flags']>) {
-  const st = currentState || legacyToState();
-  st.flags = Object.assign({}, st.flags || {}, part || {});
-  currentState = st; saveAggregate(st); stateToLegacy(st);
+export function getUI(): UIState {
+  return currentState?.ui || { isMinimized: false, isPinned: false, windowPosition: null };
 }
 
-export function setQueue(products: string[]) {
-  const st = currentState || legacyToState();
-  st.queue = { products: Array.isArray(products) ? products.slice() : [] };
-  currentState = st; saveAggregate(st); stateToLegacy(st);
-}
-
-export function setCaptured(list: Product[]) {
-  const st = currentState || legacyToState();
-  st.capturedProducts = Array.isArray(list) ? list.slice() : [];
-  currentState = st; saveAggregate(st); stateToLegacy(st);
-}
-
-export function setFailed(text: string, data: Product[]) {
-  const st = currentState || legacyToState();
-  st.failed = { text: String(text || ''), data: Array.isArray(data) ? data.slice() : [] };
-  currentState = st; saveAggregate(st); stateToLegacy(st);
-}
-
-export function setCurrentEntry(part: Partial<AppState['currentEntry']>) {
-  const st = currentState || legacyToState();
-  st.currentEntry = Object.assign({}, st.currentEntry || { person: '', qtyFromLine: '1', codeFromLine: '' }, part || {});
-  currentState = st; saveAggregate(st); stateToLegacy(st);
-}
-
-export function hardReset() {
-  const keys = [
-    KEY, 'isMinimized', 'isPinned', 'windowPosition', 'isAddingProducts',
-    'products', 'capturedProducts', 'failedProducts', 'failedProductsData',
-    'currentPerson', 'currentQtyFromLine', 'currentCodeFromLine', 'nv_log_level'
-  ];
-  suspendHook = true;
-  try { keys.forEach(k => removeStorage(k)); } catch(e) { log('warn', 'Failed to clear keys on hard reset', e); }
-  suspendHook = false;
-  const st = migrate(legacyToState());
+export function setUI(part: Partial<UIState>): void {
+  const st = currentState || createEmptyState();
+  st.ui = Object.assign({}, st.ui, part);
   currentState = st;
   saveAggregate(st);
-  stateToLegacy(st);
+}
+
+export function setFlags(part: Partial<AppState['flags']>): void {
+  const st = currentState || createEmptyState();
+  st.flags = Object.assign({}, st.flags, part);
+  currentState = st;
+  saveAggregate(st);
+}
+
+export function setQueue(products: string[]): void {
+  const st = currentState || createEmptyState();
+  st.queue = { products: Array.isArray(products) ? products.slice() : [] };
+  currentState = st;
+  saveAggregate(st);
+}
+
+export function setCaptured(list: Product[]): void {
+  const st = currentState || createEmptyState();
+  st.capturedProducts = Array.isArray(list) ? list.slice() : [];
+  currentState = st;
+  saveAggregate(st);
+}
+
+export function setFailed(text: string, data: Product[]): void {
+  const st = currentState || createEmptyState();
+  st.failed = {
+    text: String(text || ''),
+    data: Array.isArray(data) ? data.slice() : [],
+  };
+  currentState = st;
+  saveAggregate(st);
+}
+
+export function setCurrentEntry(part: Partial<AppState['currentEntry']>): void {
+  const st = currentState || createEmptyState();
+  st.currentEntry = Object.assign({}, st.currentEntry, part);
+  currentState = st;
+  saveAggregate(st);
+}
+
+export function hardReset(): void {
+  removeStorage(KEY);
+  removeStorage('nv_log_level');
+  if (typeof GM_deleteValue !== 'undefined') {
+    LEGACY_KEYS.forEach(k => {
+      try {
+        GM_deleteValue(k);
+      } catch (e) {
+        log('warn', `Failed to delete GM legacy key ${k} on hard reset`, e);
+      }
+    });
+  }
+  const st = createEmptyState();
+  currentState = st;
+  saveAggregate(st);
 }

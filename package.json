@@ -26,6 +26,7 @@
   "homepage": "https://github.com/bemaisama/novaventa#readme",
   "devDependencies": {
     "@types/tampermonkey": "^5.0.4",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.4.5",
     "vite": "^5.0.0",
     "vite-plugin-monkey": "^3.0.0",

@@ -11,8 +11,11 @@ export default defineConfig({
         version: '3.1.5',
         description: 'Vista para Docs (HTML/PNG recortado), UI flotante, captura ampliada, totales es-CO y atajos.',
         match: [
-          'https://comercio.novaventa.com.co/nautilusb2bstorefront/nautilus/es/COP/*',
           'https://oficinavirtual.novaventa.com/*'
+        ],
+        connect: [
+          'storage.googleapis.com',
+          'oficinavirtual.novaventa.com'
         ],
         grant: ['GM_addStyle', 'GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_xmlhttpRequest'],
       },

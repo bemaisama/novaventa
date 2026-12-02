@@ -13,8 +13,8 @@
   },
   "include": [
     "automation_novaventa.ts",
-    "automation_novaventa.js",
     "src/**/*",
+    "tests/**/*",
     "types/**/*.d.ts"
   ]
 }

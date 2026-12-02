@@ -4,10 +4,19 @@ declare module '*.css' {
 }
 
 declare global {
-  function GM_getValue(key: string, defaultValue?: any): any;
-  function GM_setValue(key: string, value: any): void;
-  function GM_deleteValue(key: string): void;
-  function GM_xmlhttpRequest(details: any): any;
+  type OrderBarState = 'empty' | 'typeahead' | 'selected' | 'unknown';
+
+  interface ReactTrackedInput extends HTMLInputElement {
+    _valueTracker?: {
+      getValue?: () => string;
+      setValue: (value: string) => void;
+    };
+  }
+
+  interface NormalizedImageUrls {
+    primaryUrl: string;
+    fallbackUrl: string;
+  }
 
   interface Product {
     code: string;
