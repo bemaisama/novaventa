@@ -1,4 +1,11 @@
 import { exportBackup } from './exporters.js';
+import {
+  getLogEntries,
+  isDebugEnabled,
+  log,
+  setLogLevel,
+  subscribeLogs,
+} from './logger.js';
 import { get, getUI, hardReset, setUI } from './state.js';
 import { hideCooldown, setCooldown } from './ui/cooldown.js';
 import {
@@ -6,22 +13,34 @@ import {
   applyDrawerVisibility,
   applyDrawerWidth,
   bindDrawerLayout,
-  teardownDrawerLayout,
+  teardownDrawerLayout as teardownLayoutListeners,
 } from './ui/drawer-layout.js';
 import { renderCapturedTab, renderFailedTab } from './ui/tab-lists.js';
+import { renderLogsTab } from './ui/tab-logs.js';
 import { renderQueueTab, syncQueueTabState } from './ui/tab-queue.js';
-import { getLogLevel, log, setLogLevel } from './utils.js';
 
-export { hideCooldown, setCooldown, teardownDrawerLayout };
+export { hideCooldown, setCooldown };
 
 let appCallbacks: Partial<AppCallbacks> = {};
+let unsubscribeLogs: (() => void) | null = null;
 
-function getCounts(): { queue: number; captured: number; failed: number } {
+export function teardownDrawerLayout(): void {
+  teardownLayoutListeners();
+  unsubscribeLogs?.();
+  unsubscribeLogs = null;
+}
+
+function getCounts(): { queue: number; captured: number; failed: number; logs: number } {
   const st = get();
+  const queueTotal =
+    st?.queue.mode === 'track' && st.queue.items.length > 0
+      ? st.queue.items.length
+      : st?.queue.products.length || 0;
   return {
-    queue: st?.queue.products.length || 0,
+    queue: queueTotal,
     captured: st?.capturedProducts.length || 0,
     failed: st?.failed.data.length || 0,
+    logs: getLogEntries().length,
   };
 }
 
@@ -36,6 +55,7 @@ function updateBadgesAndPill(): void {
   setTabText('queue', `Cola (${counts.queue})`);
   setTabText('captured', `Capturados (${counts.captured})`);
   setTabText('failed', `Fallidos (${counts.failed})`);
+  setTabText('logs', `Logs (${counts.logs})`);
 
   const pill = document.getElementById('nvFloatingPill');
   if (pill) {
@@ -46,7 +66,7 @@ function updateBadgesAndPill(): void {
 }
 
 function applyActiveTabUI(activeTab: DrawerTab): void {
-  const tabs: DrawerTab[] = ['queue', 'captured', 'failed'];
+  const tabs: DrawerTab[] = ['queue', 'captured', 'failed', 'logs'];
   tabs.forEach(tab => {
     const btn = document.querySelector<HTMLButtonElement>(`[data-nv-tab="${tab}"]`);
     btn?.classList.toggle('nv-tab-btn--active', tab === activeTab);
@@ -94,7 +114,12 @@ export function resetDrawerLayout(callbacks: Partial<AppCallbacks> = appCallback
   applyActiveTabUI('queue');
 }
 
-function createHeaderButton(text: string, title: string, onClick: () => void, id?: string): HTMLButtonElement {
+function createHeaderButton(
+  text: string,
+  title: string,
+  onClick: () => void,
+  id?: string
+): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
   if (id) btn.id = id;
@@ -116,12 +141,26 @@ export function showFailedProductsDetails(): void {
   if (panel) {
     renderFailedTab(panel, appCallbacks, () => {
       const queuePanel = document.getElementById('nvPanel_queue');
-      if (queuePanel) syncQueueTabState(queuePanel);
+      if (queuePanel) syncQueueTabState(queuePanel, appCallbacks);
       switchDrawerTab('queue');
       showFailedProductsDetails();
     });
   }
   updateBadgesAndPill();
+}
+
+export function refreshLogsPanel(): void {
+  const panel = document.getElementById('nvPanel_logs');
+  if (panel) renderLogsTab(panel);
+  updateBadgesAndPill();
+}
+
+function syncLogToggleButton(): void {
+  const btn = document.getElementById('nvLogButton');
+  if (!btn) return;
+  const active = isDebugEnabled();
+  btn.textContent = active ? 'Log: ON' : 'Log: OFF';
+  btn.classList.toggle('nv-header-btn--active', active);
 }
 
 function ensureFloatingPill(isCollapsed: boolean): HTMLButtonElement {
@@ -160,8 +199,9 @@ export function injectUI(callbacks: Partial<AppCallbacks>): void {
       applyDrawerWidth(existing, uiSt.drawerWidth);
       applyDrawerVisibility(existing, pill, uiSt.isCollapsed);
       applyActiveTabUI(uiSt.activeTab);
+      syncLogToggleButton();
       const queuePanel = document.getElementById('nvPanel_queue');
-      if (queuePanel) syncQueueTabState(queuePanel);
+      if (queuePanel) syncQueueTabState(queuePanel, appCallbacks);
       updateBadgesAndPill();
       return;
     }
@@ -191,14 +231,10 @@ export function injectUI(callbacks: Partial<AppCallbacks>): void {
     actions.className = 'nv-header-actions';
     actions.appendChild(createHeaderButton('↺', 'Restaurar ancho por defecto', () => resetDrawerLayout(appCallbacks), 'nvResetWidthBtn'));
 
-    const refreshLogLabel = (btn: HTMLButtonElement) => {
-      btn.textContent = getLogLevel() === 'debug' ? 'Depurar' : 'Log';
-    };
-    const logBtn = createHeaderButton('Log', 'Alternar nivel de registro', () => {
-      setLogLevel(getLogLevel() === 'debug' ? 'info' : 'debug');
-      refreshLogLabel(logBtn);
+    const logBtn = createHeaderButton('Log: OFF', 'Activar/desactivar logs detallados (debug)', () => {
+      setLogLevel(isDebugEnabled() ? 'info' : 'debug');
+      syncLogToggleButton();
     }, 'nvLogButton');
-    refreshLogLabel(logBtn);
     actions.appendChild(logBtn);
 
     actions.appendChild(createHeaderButton('JSON', 'Exportar respaldo JSON', () => {
@@ -217,7 +253,7 @@ export function injectUI(callbacks: Partial<AppCallbacks>): void {
 
     const tabBar = document.createElement('nav');
     tabBar.className = 'nv-tab-bar';
-    (['queue', 'captured', 'failed'] as DrawerTab[]).forEach(tab => {
+    (['queue', 'captured', 'failed', 'logs'] as DrawerTab[]).forEach(tab => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'nv-tab-btn';
@@ -240,17 +276,26 @@ export function injectUI(callbacks: Partial<AppCallbacks>): void {
     capturedPanel.id = 'nvPanel_captured';
     const failedPanel = document.createElement('div');
     failedPanel.id = 'nvPanel_failed';
-    body.append(queuePanel, capturedPanel, failedPanel);
+    const logsPanel = document.createElement('div');
+    logsPanel.id = 'nvPanel_logs';
+    body.append(queuePanel, capturedPanel, failedPanel, logsPanel);
     shell.appendChild(body);
     drawer.appendChild(shell);
 
     (document.body || document.documentElement).prepend(drawer);
 
+    syncLogToggleButton();
     renderQueueTab(queuePanel, appCallbacks);
     applyActiveTabUI(uiSt.activeTab);
     bindDrawerLayout(drawer, handle, width => setUI({ drawerWidth: width }));
+    unsubscribeLogs?.();
+    unsubscribeLogs = subscribeLogs(() => {
+      syncLogToggleButton();
+      refreshLogsPanel();
+    });
     showCapturedProducts();
     showFailedProductsDetails();
+    refreshLogsPanel();
     appCallbacks.onInit?.();
     updateBadgesAndPill();
   });

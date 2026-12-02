@@ -1,3 +1,7 @@
+import { getLogLevel, log, recordLogEntry, setLogLevel } from './logger.js';
+
+export { getLogLevel, log, setLogLevel };
+
 const LOGP = '[NV TM]';
 
 /**
@@ -192,11 +196,13 @@ interface ReportErrorOpts {
 
 // Reporte de errores unificado
 export function reportError(message: string, { ctx = null, ui = true, level = 'error', timeoutMs = 5000 }: ReportErrorOpts = {}): void {
+  const normalizedMsg = String(message || 'Error');
   try {
     const prefix = LOGP + ' ';
-    const payload = { message: String(message || ''), ctx };
+    const payload = { message: normalizedMsg, ctx };
     if (level === 'warn') console.warn(prefix, payload);
     else console.error(prefix, payload);
+    recordLogEntry(level === 'warn' ? 'warn' : 'error', normalizedMsg);
   } catch(e) {
     console.error('Critical error in reportError logger', e);
   }
@@ -211,61 +217,10 @@ export function reportError(message: string, { ctx = null, ui = true, level = 'e
     }
     const toast = document.createElement('div');
     toast.className = 'nv-toast';
-    toast.textContent = String(message || 'Error');
+    toast.textContent = normalizedMsg;
     host.appendChild(toast);
     setTimeout(() => { try { toast.remove(); } catch(e) { console.debug(`${LOGP} failed to remove toast`, e); } }, Math.max(1000, timeoutMs|0));
   } catch(e) {
     console.error(`${LOGP} failed to render error toast UI`, e);
-  }
-}
-
-// Logging con niveles
-const LVL: Record<string, number> = { error: 0, warn: 1, info: 2, debug: 3 };
-
-export function getLogLevel(): string {
-  try {
-    let raw: unknown = null;
-    if (typeof GM_getValue !== 'undefined') {
-      raw = GM_getValue<unknown>('nv_log_level');
-    }
-    if (raw == null) {
-      raw = localStorage.getItem('nv_log_level');
-    }
-    const v = String(raw || 'info').toLowerCase();
-    return LVL[v] != null ? v : 'info';
-  } catch (e) {
-    console.debug(`${LOGP} Failed to read log level`, e);
-    return 'info';
-  }
-}
-
-export function setLogLevel(l: string): void {
-  const normalized = String(l || 'info');
-  if (typeof GM_setValue !== 'undefined') {
-    try {
-      GM_setValue('nv_log_level', normalized);
-    } catch (e) {
-      console.warn(`${LOGP} Failed to save log level to GM_setValue`, e);
-    }
-  }
-  try {
-    localStorage.setItem('nv_log_level', normalized);
-  } catch (e) {
-    console.warn(`${LOGP} Failed to save log level to localStorage`, e);
-  }
-}
-
-export function log(level: string, ...args: unknown[]): void {
-  const cur = LVL[getLogLevel()];
-  const want = LVL[(level||'info').toLowerCase()] ?? LVL.info;
-  if (want > cur) return;
-  const prefix = LOGP;
-  try {
-    if (want <= LVL.error) console.error(prefix, ...args);
-    else if (want <= LVL.warn) console.warn(prefix, ...args);
-    else if (want <= LVL.info) console.info(prefix, ...args);
-    else console.debug(prefix, ...args);
-  } catch(e) {
-    console.error('Critical failure in logger', e);
   }
 }

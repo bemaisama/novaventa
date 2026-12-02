@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Automatización de Pedidos Novaventa — Full Plus (TM)
 // @namespace    http://tampermonkey.net/
-// @version      3.1.7
+// @version      3.1.8
 // @author
-// @description  Vista para Docs (HTML/PNG recortado), UI flotante, captura ampliada, totales es-CO y atajos.
+// @description  Side Drawer acoplado para /realizar-pedido: seguimiento en vivo, detección de agotados, logs y reportes para Docs/Sheets.
 // @license      ISC
 // @homepage     https://github.com/VeritasShield/novaventa#readme
 // @homepageURL  https://github.com/VeritasShield/novaventa#readme
@@ -19,7 +19,7 @@
 // @grant        GM_xmlhttpRequest
 // ==/UserScript==
 
-(r=>{if(typeof GM_addStyle=="function"){GM_addStyle(r);return}const n=document.createElement("style");n.textContent=r,document.head.append(n)})(" :root{--nv-primary: #2e7d32;--nv-primary-hover: #256628;--nv-danger: #c62828;--nv-danger-hover: #a61c1c;--nv-secondary: #edf2f7;--nv-secondary-hover: #e2e8f0;--nv-warning-bg: #fff8e1;--nv-warning-border: #ffe082;--nv-toast-bg: #fee2e2;--nv-toast-text: #991b1b;--nv-toast-border: #fca5a5;--nv-bg: #f4f6f8;--nv-surface: #ffffff;--nv-surface-muted: #f8f9fa;--nv-text: #1f2937;--nv-text-muted: #5f6b7a;--nv-border: #d0d7de;--nv-card-border: #e5e7eb;--nv-shadow: rgba(15, 23, 42, .22);--nv-radius-sm: 6px;--nv-radius-md: 10px;--nv-z-index: 2147483647}#nvDrawerRoot,#nvDrawerRoot *,#nvFloatingPill,#nvFloatingPill *,#nv_toast_container,#nv_toast_container *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;line-height:1.35}.nv-hidden{display:none!important}#nvDrawerRoot{position:fixed;top:0;right:0;height:100vh;height:100dvh;display:flex;flex-direction:row;z-index:var(--nv-z-index);background:var(--nv-bg);color:var(--nv-text);border-left:1px solid var(--nv-border);box-shadow:-4px 0 20px var(--nv-shadow)}.nv-resize-handle{width:6px;flex:0 0 6px;cursor:col-resize;background:transparent;transition:background-color .15s ease}.nv-resize-handle:hover,.nv-resize-handle--active{background:var(--nv-primary)}.nv-drawer-shell{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--nv-surface)}.nv-drawer-header{position:sticky;top:0;z-index:2;flex-shrink:0;background:var(--nv-primary);color:var(--nv-surface);padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}.nv-drawer-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nv-header-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.nv-header-btn{background:#ffffff29;border:1px solid rgba(255,255,255,.28);color:var(--nv-surface);border-radius:var(--nv-radius-sm);padding:4px 7px;font-size:12px;font-weight:600;cursor:pointer}.nv-header-btn:hover{background:#ffffff47}.nv-tab-bar{display:flex;flex-shrink:0;background:var(--nv-surface-muted);border-bottom:1px solid var(--nv-border)}.nv-tab-btn{flex:1;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--nv-text-muted);padding:9px 6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}.nv-tab-btn:hover{color:var(--nv-text);background:var(--nv-secondary)}.nv-tab-btn--active{color:var(--nv-primary);border-bottom-color:var(--nv-primary);background:var(--nv-surface)}.nv-cooldown{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:12px;color:var(--nv-text);background:var(--nv-warning-bg);border-bottom:1px solid var(--nv-warning-border)}.nv-cooldown-info{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.nv-cooldown-timer{color:var(--nv-text-muted);font-weight:600}.nv-tab-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;background:var(--nv-surface)}.nv-tab-panel{display:flex;flex-direction:column;gap:10px}.nv-label{display:block;font-size:12px;font-weight:700;color:var(--nv-text)}.nv-textarea{width:100%;min-height:160px;padding:8px 10px;border:1px solid var(--nv-border);border-radius:var(--nv-radius-sm);background:var(--nv-surface);color:var(--nv-text);font-size:13px;resize:vertical}.nv-action-row{display:flex;gap:8px}.nv-btn{border:1px solid transparent;border-radius:var(--nv-radius-sm);padding:8px 10px;font-size:13px;font-weight:600;cursor:pointer;text-align:center}.nv-btn--full{width:100%}.nv-btn--sm{padding:5px 8px;font-size:12px}.nv-btn--primary{background:var(--nv-primary);color:var(--nv-surface)}.nv-btn--primary:hover{background:var(--nv-primary-hover)}.nv-btn--danger{background:var(--nv-danger);color:var(--nv-surface)}.nv-btn--danger:hover{background:var(--nv-danger-hover)}.nv-btn--secondary{background:var(--nv-secondary);color:var(--nv-text);border-color:var(--nv-border)}.nv-btn--secondary:hover{background:var(--nv-secondary-hover)}.nv-route-banner{padding:8px 10px;border-radius:var(--nv-radius-sm);border:1px solid var(--nv-warning-border);background:var(--nv-warning-bg);color:var(--nv-text);font-size:12px}.nv-list-controls{display:flex;flex-wrap:wrap;gap:6px}.nv-select{flex:1 1 130px;padding:6px 8px;border:1px solid var(--nv-border);border-radius:var(--nv-radius-sm);background:var(--nv-surface);color:var(--nv-text);font-size:12px}.nv-summary{padding:8px 10px;border-radius:var(--nv-radius-sm);background:var(--nv-surface-muted);border:1px solid var(--nv-card-border);font-size:12px;color:var(--nv-text)}.nv-empty-state{margin:8px 0;font-size:13px;color:var(--nv-text-muted)}.nv-badge-failed{color:var(--nv-danger);font-weight:600}.productItem{padding:8px 0;border-bottom:1px solid var(--nv-card-border);display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:start}.thumb{width:52px;height:52px;border-radius:var(--nv-radius-sm);object-fit:cover;background:var(--nv-surface);border:1px solid var(--nv-border)}.productItem p{margin:2px 0;font-size:12px;color:var(--nv-text-muted)}.productItem strong{color:var(--nv-text)}#nvFloatingPill{position:fixed;bottom:16px;right:16px;z-index:var(--nv-z-index);display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:none;border-radius:999px;background:var(--nv-primary);color:var(--nv-surface);font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px var(--nv-shadow)}#nvFloatingPill:hover{background:var(--nv-primary-hover)}#nv_toast_container{position:fixed;top:12px;right:12px;z-index:var(--nv-z-index);display:flex;flex-direction:column;gap:8px;pointer-events:none}.nv-toast{background:var(--nv-toast-bg);color:var(--nv-toast-text);border:1px solid var(--nv-toast-border);padding:8px 12px;border-radius:var(--nv-radius-sm);box-shadow:0 2px 10px var(--nv-shadow);max-width:320px;font-size:13px;pointer-events:auto} ");
+(r=>{if(typeof GM_addStyle=="function"){GM_addStyle(r);return}const n=document.createElement("style");n.textContent=r,document.head.append(n)})(" :root{--nv-primary: #2e7d32;--nv-primary-hover: #256628;--nv-danger: #c62828;--nv-danger-hover: #a61c1c;--nv-secondary: #edf2f7;--nv-secondary-hover: #e2e8f0;--nv-warning-bg: #fff8e1;--nv-warning-border: #ffe082;--nv-toast-bg: #fee2e2;--nv-toast-text: #991b1b;--nv-toast-border: #fca5a5;--nv-bg: #f4f6f8;--nv-surface: #ffffff;--nv-surface-muted: #f8f9fa;--nv-text: #1f2937;--nv-text-muted: #5f6b7a;--nv-border: #d0d7de;--nv-card-border: #e5e7eb;--nv-shadow: rgba(15, 23, 42, .22);--nv-radius-sm: 6px;--nv-radius-md: 10px;--nv-z-index: 2147483647}#nvDrawerRoot,#nvDrawerRoot *,#nvFloatingPill,#nvFloatingPill *,#nv_toast_container,#nv_toast_container *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;line-height:1.35}.nv-hidden{display:none!important}#nvDrawerRoot{position:fixed;top:0;right:0;height:100vh;height:100dvh;display:flex;flex-direction:row;z-index:var(--nv-z-index);background:var(--nv-bg);color:var(--nv-text);border-left:1px solid var(--nv-border);box-shadow:-4px 0 20px var(--nv-shadow)}.nv-resize-handle{width:6px;flex:0 0 6px;cursor:col-resize;background:transparent;transition:background-color .15s ease}.nv-resize-handle:hover,.nv-resize-handle--active{background:var(--nv-primary)}.nv-drawer-shell{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--nv-surface)}.nv-drawer-header{position:sticky;top:0;z-index:2;flex-shrink:0;background:var(--nv-primary);color:var(--nv-surface);padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}.nv-drawer-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nv-header-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.nv-header-btn{background:#ffffff29;border:1px solid rgba(255,255,255,.28);color:var(--nv-surface);border-radius:var(--nv-radius-sm);padding:4px 7px;font-size:12px;font-weight:600;cursor:pointer}.nv-header-btn:hover{background:#ffffff47}.nv-tab-bar{display:flex;flex-shrink:0;background:var(--nv-surface-muted);border-bottom:1px solid var(--nv-border)}.nv-tab-btn{flex:1;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--nv-text-muted);padding:9px 6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}.nv-tab-btn:hover{color:var(--nv-text);background:var(--nv-secondary)}.nv-tab-btn--active{color:var(--nv-primary);border-bottom-color:var(--nv-primary);background:var(--nv-surface)}.nv-cooldown{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:12px;color:var(--nv-text);background:var(--nv-warning-bg);border-bottom:1px solid var(--nv-warning-border)}.nv-cooldown-info{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.nv-cooldown-timer{color:var(--nv-text-muted);font-weight:600}.nv-tab-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;background:var(--nv-surface)}.nv-tab-panel{display:flex;flex-direction:column;gap:10px}.nv-label{display:block;font-size:12px;font-weight:700;color:var(--nv-text)}.nv-textarea{width:100%;min-height:160px;padding:8px 10px;border:1px solid var(--nv-border);border-radius:var(--nv-radius-sm);background:var(--nv-surface);color:var(--nv-text);font-size:13px;resize:vertical}.nv-action-row{display:flex;gap:8px}.nv-btn{border:1px solid transparent;border-radius:var(--nv-radius-sm);padding:8px 10px;font-size:13px;font-weight:600;cursor:pointer;text-align:center}.nv-btn--full{width:100%}.nv-btn--sm{padding:5px 8px;font-size:12px}.nv-btn--primary{background:var(--nv-primary);color:var(--nv-surface)}.nv-btn--primary:hover{background:var(--nv-primary-hover)}.nv-btn--danger{background:var(--nv-danger);color:var(--nv-surface)}.nv-btn--danger:hover{background:var(--nv-danger-hover)}.nv-btn--secondary{background:var(--nv-secondary);color:var(--nv-text);border-color:var(--nv-border)}.nv-btn--secondary:hover{background:var(--nv-secondary-hover)}.nv-route-banner{padding:8px 10px;border-radius:var(--nv-radius-sm);border:1px solid var(--nv-warning-border);background:var(--nv-warning-bg);color:var(--nv-text);font-size:12px}.nv-list-controls{display:flex;flex-wrap:wrap;gap:6px}.nv-select{flex:1 1 130px;padding:6px 8px;border:1px solid var(--nv-border);border-radius:var(--nv-radius-sm);background:var(--nv-surface);color:var(--nv-text);font-size:12px}.nv-summary{padding:8px 10px;border-radius:var(--nv-radius-sm);background:var(--nv-surface-muted);border:1px solid var(--nv-card-border);font-size:12px;color:var(--nv-text)}.nv-empty-state{margin:8px 0;font-size:13px;color:var(--nv-text-muted)}.nv-badge-failed{color:var(--nv-danger);font-weight:600}.productItem{padding:8px 0;border-bottom:1px solid var(--nv-card-border);display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:start}.thumb{width:52px;height:52px;border-radius:var(--nv-radius-sm);object-fit:cover;background:var(--nv-surface);border:1px solid var(--nv-border)}.productItem p{margin:2px 0;font-size:12px;color:var(--nv-text-muted)}.productItem strong{color:var(--nv-text)}#nvFloatingPill{position:fixed;bottom:16px;right:16px;z-index:var(--nv-z-index);display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:none;border-radius:999px;background:var(--nv-primary);color:var(--nv-surface);font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px var(--nv-shadow)}#nvFloatingPill:hover{background:var(--nv-primary-hover)}#nv_toast_container{position:fixed;top:12px;right:12px;z-index:var(--nv-z-index);display:flex;flex-direction:column;gap:8px;pointer-events:none}.nv-toast{background:var(--nv-toast-bg);color:var(--nv-toast-text);border:1px solid var(--nv-toast-border);padding:8px 12px;border-radius:var(--nv-radius-sm);box-shadow:0 2px 10px var(--nv-shadow);max-width:320px;font-size:13px;pointer-events:auto}:root{--nv-status-pending: #64748b;--nv-status-pending-bg: #f1f5f9;--nv-status-processing: #1d4ed8;--nv-status-processing-bg: #eff6ff;--nv-status-added: #15803d;--nv-status-added-bg: #f0fdf4;--nv-status-agotado: #c2410c;--nv-status-agotado-bg: #fff7ed;--nv-status-error: #b91c1c;--nv-status-error-bg: #fef2f2;--nv-active-pill: #fbbf24;--nv-active-text: #111827}.nv-header-btn--active{background:var(--nv-active-pill);border-color:var(--nv-active-pill);color:var(--nv-active-text)}.nv-header-btn--active:hover{background:var(--nv-active-pill);opacity:.92}.nv-queue-summary{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px;border-radius:var(--nv-radius-sm);background:var(--nv-surface-muted);border:1px solid var(--nv-card-border);font-size:11px;color:var(--nv-text-muted)}.nv-queue-list{display:flex;flex-direction:column;gap:6px}.nv-queue-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:var(--nv-radius-sm);border:1px solid var(--nv-card-border);border-left-width:4px;font-size:12px}.nv-queue-row-main{min-width:0;display:flex;flex-direction:column;gap:2px}.nv-queue-row-title{font-weight:700;color:var(--nv-text);word-break:break-word}.nv-queue-row-sub{font-size:11px;color:var(--nv-text-muted)}.nv-queue-badge{flex-shrink:0;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700}.nv-status--pending{border-left-color:var(--nv-status-pending);background:var(--nv-status-pending-bg)}.nv-status--pending .nv-queue-badge{color:var(--nv-status-pending);background:var(--nv-surface)}.nv-status--processing{border-left-color:var(--nv-status-processing);background:var(--nv-status-processing-bg)}.nv-status--processing .nv-queue-badge{color:var(--nv-status-processing);background:var(--nv-surface)}.nv-status--added{border-left-color:var(--nv-status-added);background:var(--nv-status-added-bg)}.nv-status--added .nv-queue-badge{color:var(--nv-status-added);background:var(--nv-surface)}.nv-status--agotado{border-left-color:var(--nv-status-agotado);background:var(--nv-status-agotado-bg)}.nv-status--agotado .nv-queue-badge{color:var(--nv-status-agotado);background:var(--nv-surface)}.nv-status--error{border-left-color:var(--nv-status-error);background:var(--nv-status-error-bg)}.nv-status--error .nv-queue-badge{color:var(--nv-status-error);background:var(--nv-surface)}.nv-log-controls{display:flex;gap:6px}.nv-log-list{display:flex;flex-direction:column;gap:4px;font-family:Consolas,Monaco,monospace;font-size:11px}.nv-log-row{padding:5px 7px;border-radius:var(--nv-radius-sm);border:1px solid var(--nv-card-border);background:var(--nv-surface-muted);word-break:break-word}.nv-log-ts{color:var(--nv-text-muted);margin-right:5px}.nv-log-level{font-weight:700;margin-right:5px}.nv-log-level--error{color:var(--nv-status-error)}.nv-log-level--warn{color:var(--nv-status-agotado)}.nv-log-level--info{color:var(--nv-status-added)}.nv-log-level--debug{color:var(--nv-status-processing)}.nv-log-msg{color:var(--nv-text)} ");
 
 (function () {
   'use strict';
@@ -46,8 +46,25 @@
   function getTypeaheadOptions(root) {
     return Array.from(root.querySelectorAll('li[role="option"]'));
   }
+  function getNoResultsElement(root) {
+    return root.querySelector('[class*="buscador-input_no-results-found"]');
+  }
   function hasNoResults(root) {
-    return root.querySelector('[class*="buscador-input_no-results-found"]') !== null;
+    return getNoResultsElement(root) !== null;
+  }
+  function getWarningAgotadoElement(doc = document) {
+    return doc.querySelector(
+      '[class*="warning-agotado_warning-agotado"]:not([class*="__container-mensaje"]):not([class*="__producto"])'
+    );
+  }
+  function extractWarningAgotadoInfo(doc = document) {
+    var _a, _b, _c, _d;
+    const el = getWarningAgotadoElement(doc);
+    if (!el) return null;
+    const cl = extractClCode((_a = el.querySelector('[class*="__cl-container__cl"]')) == null ? void 0 : _a.textContent);
+    const name = (((_b = el.querySelector('[class*="__producto__descripcion"]')) == null ? void 0 : _b.textContent) || ((_c = el.querySelector('[class*="__producto__marca"]')) == null ? void 0 : _c.textContent) || "").trim();
+    const page = (((_d = el.querySelector('[class*="__cl-container__pagina"]')) == null ? void 0 : _d.textContent) || "").trim();
+    return { el, cl, name, page };
   }
   function getOptionButton(optionEl) {
     return optionEl.querySelector('button[data-testid="btn-buscador-option"]');
@@ -133,6 +150,115 @@
     }
     if (getSearchInput(root)) return "empty";
     return "unknown";
+  }
+  const LOGP$2 = "[NV TM]";
+  const MAX_LOG_ENTRIES = 200;
+  const LVL = { error: 0, warn: 1, info: 2, debug: 3 };
+  const entries = [];
+  const listeners = /* @__PURE__ */ new Set();
+  function normalizeLevel(level) {
+    const v = String(level || "info").toLowerCase();
+    if (v === "error" || v === "warn" || v === "info" || v === "debug") return v;
+    return "info";
+  }
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+  function formatTimestamp(date = /* @__PURE__ */ new Date()) {
+    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}.${String(date.getMilliseconds()).padStart(3, "0")}`;
+  }
+  function formatArg(arg) {
+    if (typeof arg === "string") return arg;
+    if (typeof arg === "number" || typeof arg === "boolean" || arg == null) return String(arg);
+    if (arg instanceof Error) return arg.message ? `${arg.name}: ${arg.message}` : arg.name;
+    try {
+      return JSON.stringify(arg);
+    } catch (e) {
+      console.debug(`${LOGP$2} Failed to serialize log arg`, e);
+      return String(arg);
+    }
+  }
+  function notifyListeners() {
+    listeners.forEach((fn) => {
+      try {
+        fn();
+      } catch (e) {
+        console.error(`${LOGP$2} Log listener failed`, e);
+      }
+    });
+  }
+  function getLogLevel() {
+    try {
+      let raw = null;
+      if (typeof GM_getValue !== "undefined") {
+        raw = GM_getValue("nv_log_level");
+      }
+      if (raw == null) {
+        raw = localStorage.getItem("nv_log_level");
+      }
+      return normalizeLevel(raw == null ? "info" : String(raw));
+    } catch (e) {
+      console.debug(`${LOGP$2} Failed to read log level`, e);
+      return "info";
+    }
+  }
+  function isDebugEnabled() {
+    return getLogLevel() === "debug";
+  }
+  function setLogLevel(level) {
+    const normalized = normalizeLevel(level);
+    if (typeof GM_setValue !== "undefined") {
+      try {
+        GM_setValue("nv_log_level", normalized);
+      } catch (e) {
+        console.warn(`${LOGP$2} Failed to save log level to GM_setValue`, e);
+      }
+    }
+    try {
+      localStorage.setItem("nv_log_level", normalized);
+    } catch (e) {
+      console.warn(`${LOGP$2} Failed to save log level to localStorage`, e);
+    }
+    notifyListeners();
+  }
+  function recordLogEntry(level, message) {
+    if (level === "debug" && !isDebugEnabled()) return;
+    entries.push({ ts: formatTimestamp(), level, message: String(message || "").trim() });
+    if (entries.length > MAX_LOG_ENTRIES) {
+      entries.splice(0, entries.length - MAX_LOG_ENTRIES);
+    }
+    notifyListeners();
+  }
+  function log(level, ...args) {
+    const wantLevel = normalizeLevel(level);
+    const cur = LVL[getLogLevel()];
+    if (LVL[wantLevel] > cur) return;
+    const msg = args.map(formatArg).join(" ");
+    recordLogEntry(wantLevel, msg);
+    try {
+      if (wantLevel === "error") console.error(LOGP$2, ...args);
+      else if (wantLevel === "warn") console.warn(LOGP$2, ...args);
+      else if (wantLevel === "info") console.info(LOGP$2, ...args);
+      else console.debug(LOGP$2, ...args);
+    } catch (e) {
+      console.error("Critical failure in logger", e);
+    }
+  }
+  function getLogEntries() {
+    return entries.slice();
+  }
+  function clearLogEntries() {
+    entries.length = 0;
+    notifyListeners();
+  }
+  function formatLogsForClipboard() {
+    return entries.map((e) => `[${e.ts}] [${e.level.toUpperCase()}] ${e.message}`).join("\n");
+  }
+  function subscribeLogs(listener) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   }
   const LOGP$1 = "[NV TM]";
   function waitForBody(maxMs = 1e4) {
@@ -258,11 +384,13 @@
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const randomDelay = (minMs, maxMs) => delay(Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs);
   function reportError(message, { ctx = null, ui = true, level = "error", timeoutMs = 5e3 } = {}) {
+    const normalizedMsg = String(message || "Error");
     try {
       const prefix = LOGP$1 + " ";
-      const payload = { message: String(message || ""), ctx };
+      const payload = { message: normalizedMsg, ctx };
       if (level === "warn") console.warn(prefix, payload);
       else console.error(prefix, payload);
+      recordLogEntry(level === "warn" ? "warn" : "error", normalizedMsg);
     } catch (e) {
       console.error("Critical error in reportError logger", e);
     }
@@ -276,7 +404,7 @@
       }
       const toast = document.createElement("div");
       toast.className = "nv-toast";
-      toast.textContent = String(message || "Error");
+      toast.textContent = normalizedMsg;
       host.appendChild(toast);
       setTimeout(() => {
         try {
@@ -287,52 +415,6 @@
       }, Math.max(1e3, timeoutMs | 0));
     } catch (e) {
       console.error(`${LOGP$1} failed to render error toast UI`, e);
-    }
-  }
-  const LVL = { error: 0, warn: 1, info: 2, debug: 3 };
-  function getLogLevel() {
-    try {
-      let raw = null;
-      if (typeof GM_getValue !== "undefined") {
-        raw = GM_getValue("nv_log_level");
-      }
-      if (raw == null) {
-        raw = localStorage.getItem("nv_log_level");
-      }
-      const v = String(raw || "info").toLowerCase();
-      return LVL[v] != null ? v : "info";
-    } catch (e) {
-      console.debug(`${LOGP$1} Failed to read log level`, e);
-      return "info";
-    }
-  }
-  function setLogLevel(l) {
-    const normalized = String(l);
-    if (typeof GM_setValue !== "undefined") {
-      try {
-        GM_setValue("nv_log_level", normalized);
-      } catch (e) {
-        console.warn(`${LOGP$1} Failed to save log level to GM_setValue`, e);
-      }
-    }
-    try {
-      localStorage.setItem("nv_log_level", normalized);
-    } catch (e) {
-      console.warn(`${LOGP$1} Failed to save log level to localStorage`, e);
-    }
-  }
-  function log(level, ...args) {
-    const cur = LVL[getLogLevel()];
-    const want = LVL[(level || "info").toLowerCase()] ?? LVL.info;
-    if (want > cur) return;
-    const prefix = LOGP$1;
-    try {
-      if (want <= LVL.error) console.error(prefix, ...args);
-      else if (want <= LVL.warn) console.warn(prefix, ...args);
-      else if (want <= LVL.info) console.info(prefix, ...args);
-      else console.debug(prefix, ...args);
-    } catch (e) {
-      console.error("Critical failure in logger", e);
     }
   }
   function setReactInputValue(input, value) {
@@ -381,9 +463,18 @@
   }
   async function clearSearchInput(root, delayFn = delay) {
     const input = getSearchInput(root);
-    if (!input || input.value === "") return;
-    setReactInputValue(input, "");
-    await delayFn(150);
+    if (!input) return;
+    if (input.value !== "") {
+      setReactInputValue(input, "");
+    }
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+    input.blur();
+    await delayFn(200);
+    if (input.value !== "") {
+      setReactInputValue(input, "");
+      input.blur();
+      await delayFn(150);
+    }
   }
   function readQtyValue(qtyInput, fallback = 1) {
     const parsed = parseInt((qtyInput == null ? void 0 : qtyInput.value) || "", 10);
@@ -520,8 +611,8 @@
   }
   function pickHighestSrcsetUrl(srcset) {
     if (!srcset) return "";
-    const entries = srcset.split(",").map((part) => part.trim().split(/\s+/)[0]).filter(Boolean);
-    return entries.length > 0 ? entries[entries.length - 1] : "";
+    const entries2 = srcset.split(",").map((part) => part.trim().split(/\s+/)[0]).filter(Boolean);
+    return entries2.length > 0 ? entries2[entries2.length - 1] : "";
   }
   function extractImageSrcFromElement(el, baseHref) {
     if (!el) return "";
@@ -646,8 +737,9 @@
     _jpegCache.set(key, promise);
     return await promise;
   }
-  const VERSION = 1;
-  const KEY = "nv_state";
+  const STATE_VERSION = 1;
+  const STATE_KEY = "nv_state";
+  const DEFAULT_DRAWER_WIDTH$1 = 370;
   const LEGACY_KEYS = [
     "isMinimized",
     "isPinned",
@@ -662,6 +754,163 @@
     "currentCodeFromLine",
     "nv_log_level"
   ];
+  function normalizeDrawerTab(tab) {
+    return tab === "captured" || tab === "failed" || tab === "logs" || tab === "queue" ? tab : "queue";
+  }
+  function normalizeDrawerWidth(width) {
+    return typeof width === "number" && Number.isFinite(width) && width > 0 ? Math.round(width) : DEFAULT_DRAWER_WIDTH$1;
+  }
+  function normalizeStatus(status) {
+    if (status === "pending" || status === "processing" || status === "added" || status === "agotado" || status === "error") {
+      return status;
+    }
+    return "pending";
+  }
+  function normalizeQueueItems(rawItems) {
+    if (!Array.isArray(rawItems)) return [];
+    const out = [];
+    rawItems.forEach((entry, idx) => {
+      if (!entry || typeof entry !== "object") return;
+      const item = entry;
+      const raw = String(item.raw || "").trim();
+      const code = String(item.code || "").trim();
+      if (!raw && !code) return;
+      out.push({
+        id: typeof item.id === "number" && Number.isFinite(item.id) ? item.id : idx + 1,
+        raw: raw || code,
+        code,
+        quantity: Math.max(1, Number(item.quantity) || 1),
+        person: String(item.person || ""),
+        status: normalizeStatus(item.status),
+        detail: typeof item.detail === "string" && item.detail ? item.detail : void 0
+      });
+    });
+    return out;
+  }
+  function createDefaultUIState() {
+    return {
+      isCollapsed: false,
+      drawerWidth: DEFAULT_DRAWER_WIDTH$1,
+      activeTab: "queue"
+    };
+  }
+  function createEmptyState$1() {
+    return {
+      version: STATE_VERSION,
+      ui: createDefaultUIState(),
+      flags: { isAddingProducts: false },
+      queue: { products: [], items: [], mode: "edit" },
+      capturedProducts: [],
+      failed: { text: "", data: [] },
+      currentEntry: { person: "", qtyFromLine: "1", codeFromLine: "" }
+    };
+  }
+  function migrateLocalStorageToGM() {
+    if (typeof GM_getValue === "undefined" || typeof GM_setValue === "undefined") return;
+    try {
+      if (!GM_getValue(STATE_KEY)) {
+        let migrated = false;
+        const localData = localStorage.getItem(STATE_KEY);
+        if (localData) {
+          GM_setValue(STATE_KEY, localData);
+          migrated = true;
+        }
+        LEGACY_KEYS.forEach((k) => {
+          const v = localStorage.getItem(k);
+          if (v !== null) {
+            GM_setValue(k, v);
+            migrated = true;
+          }
+        });
+        if (migrated) log("info", "Estado migrado de localStorage a Tampermonkey (GM_setValue)");
+      }
+    } catch (e) {
+      log("error", "Fallo al migrar datos a GM_setValue", e);
+    }
+  }
+  function readLegacyJSON(getStorage2, key, fallback) {
+    try {
+      const v = getStorage2(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch (e) {
+      log("warn", `Parse error for legacy key ${key}`, e);
+      return fallback;
+    }
+  }
+  function readLegacyString(getStorage2, key, fallback) {
+    try {
+      const v = getStorage2(key);
+      return v == null ? fallback : String(v);
+    } catch (e) {
+      log("debug", `Read string fallback for legacy key ${key}`, e);
+      return fallback;
+    }
+  }
+  function readLegacyBool(getStorage2, key, fallback) {
+    try {
+      const v = getStorage2(key);
+      return v == null ? fallback : String(v) === "true";
+    } catch (e) {
+      log("debug", `Read bool fallback for legacy key ${key}`, e);
+      return fallback;
+    }
+  }
+  function legacyToState(getStorage2) {
+    const productsStr = readLegacyString(getStorage2, "products", "");
+    const products = productsStr.split("\n").map((s) => s.trim()).filter(Boolean);
+    return {
+      version: STATE_VERSION,
+      ui: {
+        isCollapsed: readLegacyBool(getStorage2, "isMinimized", false),
+        drawerWidth: DEFAULT_DRAWER_WIDTH$1,
+        activeTab: "queue"
+      },
+      flags: { isAddingProducts: readLegacyBool(getStorage2, "isAddingProducts", false) },
+      queue: { products, items: [], mode: "edit" },
+      capturedProducts: readLegacyJSON(getStorage2, "capturedProducts", []) || [],
+      failed: {
+        text: readLegacyString(getStorage2, "failedProducts", ""),
+        data: readLegacyJSON(getStorage2, "failedProductsData", []) || []
+      },
+      currentEntry: {
+        person: readLegacyString(getStorage2, "currentPerson", ""),
+        qtyFromLine: readLegacyString(getStorage2, "currentQtyFromLine", "1"),
+        codeFromLine: readLegacyString(getStorage2, "currentCodeFromLine", "")
+      }
+    };
+  }
+  function migrateState(raw, getStorage2) {
+    var _a, _b, _c, _d, _e, _f;
+    if (!raw || typeof raw !== "object") return legacyToState(getStorage2);
+    const data = raw;
+    const uiRaw = data.ui;
+    const qRaw = data.queue;
+    const products = Array.isArray(qRaw == null ? void 0 : qRaw.products) ? qRaw.products.map(String) : [];
+    const items = normalizeQueueItems(qRaw == null ? void 0 : qRaw.items);
+    const mode = (qRaw == null ? void 0 : qRaw.mode) === "track" && items.length > 0 ? "track" : "edit";
+    return {
+      version: STATE_VERSION,
+      ui: {
+        isCollapsed: Boolean((uiRaw == null ? void 0 : uiRaw.isCollapsed) ?? (uiRaw == null ? void 0 : uiRaw.isMinimized) ?? false),
+        drawerWidth: normalizeDrawerWidth(uiRaw == null ? void 0 : uiRaw.drawerWidth),
+        activeTab: normalizeDrawerTab(uiRaw == null ? void 0 : uiRaw.activeTab)
+      },
+      flags: {
+        isAddingProducts: Boolean((_a = data.flags) == null ? void 0 : _a.isAddingProducts)
+      },
+      queue: { products, items, mode },
+      capturedProducts: Array.isArray(data.capturedProducts) ? data.capturedProducts.slice() : [],
+      failed: {
+        text: typeof ((_b = data.failed) == null ? void 0 : _b.text) === "string" ? data.failed.text : "",
+        data: Array.isArray((_c = data.failed) == null ? void 0 : _c.data) ? data.failed.data.slice() : []
+      },
+      currentEntry: {
+        person: String(((_d = data.currentEntry) == null ? void 0 : _d.person) || ""),
+        qtyFromLine: String(((_e = data.currentEntry) == null ? void 0 : _e.qtyFromLine) || "1"),
+        codeFromLine: String(((_f = data.currentEntry) == null ? void 0 : _f.codeFromLine) || "")
+      }
+    };
+  }
   let currentState = null;
   function getStorage(key) {
     if (typeof GM_getValue !== "undefined") {
@@ -707,158 +956,24 @@
       log("warn", `localStorage removeItem failed for ${key}`, e);
     }
   }
-  function migrateLocalStorageToGM() {
-    if (typeof GM_getValue === "undefined" || typeof GM_setValue === "undefined") return;
-    try {
-      if (!GM_getValue(KEY)) {
-        let migrated = false;
-        const localData = localStorage.getItem(KEY);
-        if (localData) {
-          GM_setValue(KEY, localData);
-          migrated = true;
-        }
-        LEGACY_KEYS.forEach((k) => {
-          const v = localStorage.getItem(k);
-          if (v !== null) {
-            GM_setValue(k, v);
-            migrated = true;
-          }
-        });
-        if (migrated) log("info", "Estado migrado de localStorage a Tampermonkey (GM_setValue)");
-      }
-    } catch (e) {
-      log("error", "Fallo al migrar datos a GM_setValue", e);
-    }
-  }
-  function readLegacyJSON(key, fallback) {
-    try {
-      const v = getStorage(key);
-      return v ? JSON.parse(v) : fallback;
-    } catch (e) {
-      log("warn", `Parse error for legacy key ${key}`, e);
-      return fallback;
-    }
-  }
-  function readLegacyString(key, fallback) {
-    try {
-      const v = getStorage(key);
-      return v == null ? fallback : String(v);
-    } catch (e) {
-      log("debug", `Read string fallback for legacy key ${key}`, e);
-      return fallback;
-    }
-  }
-  function readLegacyBool(key, fallback) {
-    try {
-      const v = getStorage(key);
-      return v == null ? fallback : String(v) === "true";
-    } catch (e) {
-      log("debug", `Read bool fallback for legacy key ${key}`, e);
-      return fallback;
-    }
-  }
-  const DEFAULT_DRAWER_WIDTH$1 = 370;
-  function normalizeDrawerTab(tab) {
-    return tab === "captured" || tab === "failed" || tab === "queue" ? tab : "queue";
-  }
-  function normalizeDrawerWidth(width) {
-    return typeof width === "number" && Number.isFinite(width) && width > 0 ? Math.round(width) : DEFAULT_DRAWER_WIDTH$1;
-  }
-  function createDefaultUIState() {
-    return {
-      isCollapsed: false,
-      drawerWidth: DEFAULT_DRAWER_WIDTH$1,
-      activeTab: "queue"
-    };
-  }
-  function legacyToState() {
-    const productsStr = readLegacyString("products", "");
-    const products = productsStr.split("\n").map((s) => s.trim()).filter(Boolean);
-    const capturedProducts = readLegacyJSON("capturedProducts", []) || [];
-    const failedText = readLegacyString("failedProducts", "");
-    const failedData = readLegacyJSON("failedProductsData", []) || [];
-    const isCollapsed = readLegacyBool("isMinimized", false);
-    const isAddingProducts = readLegacyBool("isAddingProducts", false);
-    const currentPerson = readLegacyString("currentPerson", "");
-    const currentQtyFromLine = readLegacyString("currentQtyFromLine", "1");
-    const currentCodeFromLine = readLegacyString("currentCodeFromLine", "");
-    return {
-      version: VERSION,
-      ui: {
-        isCollapsed,
-        drawerWidth: DEFAULT_DRAWER_WIDTH$1,
-        activeTab: "queue"
-      },
-      flags: { isAddingProducts },
-      queue: { products },
-      capturedProducts,
-      failed: { text: failedText, data: failedData },
-      currentEntry: {
-        person: currentPerson,
-        qtyFromLine: currentQtyFromLine,
-        codeFromLine: currentCodeFromLine
-      }
-    };
-  }
-  function createEmptyState$1() {
-    return {
-      version: VERSION,
-      ui: createDefaultUIState(),
-      flags: { isAddingProducts: false },
-      queue: { products: [] },
-      capturedProducts: [],
-      failed: { text: "", data: [] },
-      currentEntry: { person: "", qtyFromLine: "1", codeFromLine: "" }
-    };
-  }
-  function migrate(raw) {
-    var _a, _b, _c, _d, _e, _f, _g;
-    if (!raw || typeof raw !== "object") return legacyToState();
-    const data = raw;
-    const uiRaw = data.ui;
-    return {
-      version: VERSION,
-      ui: {
-        isCollapsed: Boolean((uiRaw == null ? void 0 : uiRaw.isCollapsed) ?? (uiRaw == null ? void 0 : uiRaw.isMinimized) ?? false),
-        drawerWidth: normalizeDrawerWidth(uiRaw == null ? void 0 : uiRaw.drawerWidth),
-        activeTab: normalizeDrawerTab(uiRaw == null ? void 0 : uiRaw.activeTab)
-      },
-      flags: {
-        isAddingProducts: Boolean((_a = data.flags) == null ? void 0 : _a.isAddingProducts)
-      },
-      queue: {
-        products: Array.isArray((_b = data.queue) == null ? void 0 : _b.products) ? data.queue.products.slice() : []
-      },
-      capturedProducts: Array.isArray(data.capturedProducts) ? data.capturedProducts.slice() : [],
-      failed: {
-        text: typeof ((_c = data.failed) == null ? void 0 : _c.text) === "string" ? data.failed.text : "",
-        data: Array.isArray((_d = data.failed) == null ? void 0 : _d.data) ? data.failed.data.slice() : []
-      },
-      currentEntry: {
-        person: String(((_e = data.currentEntry) == null ? void 0 : _e.person) || ""),
-        qtyFromLine: String(((_f = data.currentEntry) == null ? void 0 : _f.qtyFromLine) || "1"),
-        codeFromLine: String(((_g = data.currentEntry) == null ? void 0 : _g.codeFromLine) || "")
-      }
-    };
-  }
   function saveAggregate(data) {
     try {
-      setStorage(KEY, JSON.stringify(data));
+      setStorage(STATE_KEY, JSON.stringify(data));
     } catch (e) {
-      log("error", `Failed to save ${KEY} to Storage`, e);
+      log("error", `Failed to save ${STATE_KEY} to Storage`, e);
     }
   }
   function init() {
     migrateLocalStorageToGM();
     let raw = null;
     try {
-      const rawStr = getStorage(KEY);
+      const rawStr = getStorage(STATE_KEY);
       raw = rawStr ? JSON.parse(rawStr) : null;
     } catch (e) {
-      log("warn", `Failed to parse aggregate state ${KEY}`, e);
+      log("warn", `Failed to parse aggregate state ${STATE_KEY}`, e);
       raw = null;
     }
-    const st = migrate(raw);
+    const st = migrateState(raw, getStorage);
     currentState = st;
     saveAggregate(st);
     return st;
@@ -882,8 +997,62 @@
     saveAggregate(st);
   }
   function setQueue(products) {
+    var _a, _b;
     const st = currentState || createEmptyState$1();
-    st.queue = { products: Array.isArray(products) ? products.slice() : [] };
+    st.queue = {
+      products: Array.isArray(products) ? products.slice() : [],
+      items: ((_a = st.queue) == null ? void 0 : _a.items) ? st.queue.items.slice() : [],
+      mode: ((_b = st.queue) == null ? void 0 : _b.mode) || "edit"
+    };
+    currentState = st;
+    saveAggregate(st);
+  }
+  function startQueueTracking(lines, parseFn) {
+    const st = currentState || createEmptyState$1();
+    const cleanLines = Array.isArray(lines) ? lines.map((s) => String(s || "").trim()).filter(Boolean) : [];
+    const items = cleanLines.map((raw, idx) => {
+      const parsed = parseFn(raw);
+      return {
+        id: idx + 1,
+        raw,
+        code: String(parsed.code || "").trim().toUpperCase(),
+        quantity: Math.max(1, parseInt(parsed.quantity || "1", 10) || 1),
+        person: String(parsed.person || "").trim(),
+        status: "pending"
+      };
+    });
+    st.queue = {
+      products: cleanLines.slice(),
+      items,
+      mode: "track"
+    };
+    currentState = st;
+    saveAggregate(st);
+    return items;
+  }
+  function updateQueueItemStatus(id, status, detail) {
+    var _a, _b, _c;
+    const st = currentState || createEmptyState$1();
+    const prevItems = ((_a = st.queue) == null ? void 0 : _a.items) || [];
+    const nextItems = prevItems.map(
+      (item) => item.id === id ? { ...item, status, detail: detail !== void 0 ? detail : item.detail } : item
+    );
+    st.queue = {
+      products: ((_b = st.queue) == null ? void 0 : _b.products) ? st.queue.products.slice() : [],
+      items: nextItems,
+      mode: ((_c = st.queue) == null ? void 0 : _c.mode) || "track"
+    };
+    currentState = st;
+    saveAggregate(st);
+  }
+  function setQueueMode(mode) {
+    var _a, _b;
+    const st = currentState || createEmptyState$1();
+    st.queue = {
+      products: ((_a = st.queue) == null ? void 0 : _a.products) ? st.queue.products.slice() : [],
+      items: ((_b = st.queue) == null ? void 0 : _b.items) ? st.queue.items.slice() : [],
+      mode
+    };
     currentState = st;
     saveAggregate(st);
   }
@@ -909,7 +1078,7 @@
     saveAggregate(st);
   }
   function hardReset() {
-    removeStorage(KEY);
+    removeStorage(STATE_KEY);
     removeStorage("nv_log_level");
     if (typeof GM_deleteValue !== "undefined") {
       LEGACY_KEYS.forEach((k) => {
@@ -1556,6 +1725,7 @@
         }
         const lines = failedText.split("\n").filter(Boolean);
         setQueue([...lines, ...(current == null ? void 0 : current.queue.products) || []]);
+        setQueueMode("edit");
         setFailed("", []);
         alert(`Reinyectados ${lines.length} productos a la cola`);
         onRetryRedirect();
@@ -1596,42 +1766,116 @@
     });
     detailsDiv.appendChild(frag);
   }
-  function syncQueueTabState(container) {
-    const st = get();
-    const isAdding = Boolean(st == null ? void 0 : st.flags.isAddingProducts);
-    const textarea = container.querySelector("#productsInput");
-    if (textarea) {
-      textarea.disabled = isAdding;
-      if (document.activeElement !== textarea) {
-        textarea.value = ((st == null ? void 0 : st.queue.products) || []).join("\n");
+  async function copyTextWithFallback(text) {
+    var _a;
+    if (typeof navigator !== "undefined" && ((_a = navigator.clipboard) == null ? void 0 : _a.writeText)) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
       }
     }
-    const startBtn = container.querySelector("#startAdding");
-    const stopBtn = container.querySelector("#stopAdding");
-    startBtn == null ? void 0 : startBtn.classList.toggle("nv-hidden", isAdding);
-    stopBtn == null ? void 0 : stopBtn.classList.toggle("nv-hidden", !isAdding);
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.className = "nv-hidden";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = typeof document.execCommand === "function" ? document.execCommand("copy") : false;
+    } finally {
+      ta.remove();
+    }
+    return ok;
   }
-  function renderQueueTab(container, callbacks) {
+  function renderLogsTab(container) {
     container.replaceChildren();
     container.className = "nv-tab-panel";
-    if (!isOrderEntryPage()) {
-      const banner = document.createElement("div");
-      banner.className = "nv-route-banner";
-      banner.textContent = "Abre https://oficinavirtual.novaventa.com/realizar-pedido para iniciar la automatización.";
-      container.appendChild(banner);
+    const controls = document.createElement("div");
+    controls.className = "nv-log-controls";
+    const copyBtn = document.createElement("button");
+    copyBtn.id = "nvCopyLogsBtn";
+    copyBtn.type = "button";
+    copyBtn.className = "nv-btn nv-btn--primary nv-btn--sm";
+    copyBtn.textContent = "Copiar todo";
+    copyBtn.addEventListener("click", async () => {
+      const text = formatLogsForClipboard();
+      if (!text) return;
+      const copied = await copyTextWithFallback(text);
+      copyBtn.textContent = copied ? "¡Copiado!" : "Error al copiar";
+      setTimeout(() => {
+        if (copyBtn.isConnected) copyBtn.textContent = "Copiar todo";
+      }, 1500);
+    });
+    const clearBtn = document.createElement("button");
+    clearBtn.id = "nvClearLogsBtn";
+    clearBtn.type = "button";
+    clearBtn.className = "nv-btn nv-btn--secondary nv-btn--sm";
+    clearBtn.textContent = "Limpiar";
+    clearBtn.addEventListener("click", () => clearLogEntries());
+    controls.append(copyBtn, clearBtn);
+    container.appendChild(controls);
+    const entries2 = getLogEntries();
+    if (entries2.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "nv-empty-state";
+      empty.textContent = "No hay registros en esta sesión.";
+      container.appendChild(empty);
+      return;
     }
+    const list = document.createElement("div");
+    list.className = "nv-log-list";
+    entries2.forEach((entry) => {
+      const row = document.createElement("div");
+      row.className = "nv-log-row";
+      const ts = document.createElement("span");
+      ts.className = "nv-log-ts";
+      ts.textContent = `[${entry.ts}]`;
+      const lvl = document.createElement("span");
+      lvl.className = `nv-log-level nv-log-level--${entry.level}`;
+      lvl.textContent = `[${entry.level.toUpperCase()}]`;
+      const msg = document.createElement("span");
+      msg.className = "nv-log-msg";
+      msg.textContent = entry.message;
+      row.append(ts, lvl, msg);
+      list.appendChild(row);
+    });
+    container.appendChild(list);
+  }
+  const STATUS_LABELS = {
+    pending: "Pendiente",
+    processing: "Procesando",
+    added: "Agregado",
+    agotado: "Agotado",
+    error: "Error"
+  };
+  function appendRouteBannerIfNeeded(container) {
+    if (isOrderEntryPage()) return;
+    const banner = document.createElement("div");
+    banner.className = "nv-route-banner";
+    banner.textContent = "Abre https://oficinavirtual.novaventa.com/realizar-pedido para iniciar la automatización.";
+    container.appendChild(banner);
+  }
+  function getEditableQueueText() {
+    var _a;
+    const q = (_a = get()) == null ? void 0 : _a.queue;
+    if (!q) return "";
+    if (q.items.length > 0) return q.items.map((i) => i.raw).join("\n");
+    return q.products.join("\n");
+  }
+  function renderEditMode(container, callbacks) {
+    var _a;
     const label = document.createElement("label");
     label.className = "nv-label";
     label.htmlFor = "productsInput";
     label.textContent = "Lista de productos (codigo[-cantidad] persona):";
     container.appendChild(label);
-    const st = get();
-    const isAdding = Boolean(st == null ? void 0 : st.flags.isAddingProducts);
+    const isAdding = Boolean((_a = get()) == null ? void 0 : _a.flags.isAddingProducts);
     const textarea = document.createElement("textarea");
     textarea.id = "productsInput";
     textarea.className = "nv-textarea";
     textarea.rows = 8;
-    textarea.value = ((st == null ? void 0 : st.queue.products) || []).join("\n");
+    textarea.value = getEditableQueueText();
     textarea.disabled = isAdding;
     container.appendChild(textarea);
     const actionRow = document.createElement("div");
@@ -1643,8 +1887,8 @@
     startBtn.textContent = "Agregar productos";
     startBtn.classList.toggle("nv-hidden", isAdding);
     startBtn.addEventListener("click", () => {
-      var _a;
-      return (_a = callbacks.onStartAdding) == null ? void 0 : _a.call(callbacks, textarea.value);
+      var _a2;
+      return (_a2 = callbacks.onStartAdding) == null ? void 0 : _a2.call(callbacks, textarea.value);
     });
     const stopBtn = document.createElement("button");
     stopBtn.id = "stopAdding";
@@ -1653,20 +1897,133 @@
     stopBtn.textContent = "Detener automatización";
     stopBtn.classList.toggle("nv-hidden", !isAdding);
     stopBtn.addEventListener("click", () => {
-      var _a;
-      return (_a = callbacks.onStopAdding) == null ? void 0 : _a.call(callbacks);
+      var _a2;
+      return (_a2 = callbacks.onStopAdding) == null ? void 0 : _a2.call(callbacks);
     });
-    actionRow.appendChild(startBtn);
-    actionRow.appendChild(stopBtn);
+    actionRow.append(startBtn, stopBtn);
     container.appendChild(actionRow);
   }
+  function renderTrackMode(container, callbacks) {
+    const st = get();
+    const items = (st == null ? void 0 : st.queue.items) || [];
+    const isAdding = Boolean(st == null ? void 0 : st.flags.isAddingProducts);
+    const counts = { pending: 0, processing: 0, added: 0, agotado: 0, error: 0 };
+    items.forEach((item) => {
+      counts[item.status]++;
+    });
+    const summary = document.createElement("div");
+    summary.className = "nv-queue-summary";
+    summary.textContent = `Total: ${items.length} · Agregados: ${counts.added} · Agotados: ${counts.agotado} · Errores: ${counts.error} · Pendientes: ${counts.pending + counts.processing}`;
+    container.appendChild(summary);
+    const actionRow = document.createElement("div");
+    actionRow.className = "nv-action-row";
+    if (isAdding) {
+      const stopBtn = document.createElement("button");
+      stopBtn.id = "stopAdding";
+      stopBtn.type = "button";
+      stopBtn.className = "nv-btn nv-btn--danger nv-btn--full";
+      stopBtn.textContent = "Detener automatización";
+      stopBtn.addEventListener("click", () => {
+        var _a;
+        return (_a = callbacks.onStopAdding) == null ? void 0 : _a.call(callbacks);
+      });
+      actionRow.appendChild(stopBtn);
+    } else {
+      const editBtn = document.createElement("button");
+      editBtn.id = "nvEditQueueBtn";
+      editBtn.type = "button";
+      editBtn.className = "nv-btn nv-btn--secondary nv-btn--sm";
+      editBtn.textContent = "Editar / Nueva lista";
+      editBtn.addEventListener("click", () => {
+        setQueueMode("edit");
+        renderQueueTab(container, callbacks);
+      });
+      actionRow.appendChild(editBtn);
+      const retryItems = items.filter((i) => i.status === "agotado" || i.status === "error");
+      if (retryItems.length > 0) {
+        const retryBtn = document.createElement("button");
+        retryBtn.id = "nvRetryTrackFailedBtn";
+        retryBtn.type = "button";
+        retryBtn.className = "nv-btn nv-btn--primary nv-btn--sm";
+        retryBtn.textContent = `Reintentar fallidos (${retryItems.length})`;
+        retryBtn.addEventListener("click", () => {
+          var _a;
+          setFailed("", []);
+          (_a = callbacks.onStartAdding) == null ? void 0 : _a.call(callbacks, retryItems.map((i) => i.raw).join("\n"));
+        });
+        actionRow.appendChild(retryBtn);
+      }
+    }
+    container.appendChild(actionRow);
+    const list = document.createElement("div");
+    list.className = "nv-queue-list";
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = `nv-queue-row nv-status--${item.status}`;
+      row.dataset.nvQueueId = String(item.id);
+      const main = document.createElement("div");
+      main.className = "nv-queue-row-main";
+      const title = document.createElement("span");
+      title.className = "nv-queue-row-title";
+      title.textContent = `${item.code}${item.quantity > 1 ? ` ×${item.quantity}` : ""}${item.person ? ` · ${item.person}` : ""}`;
+      main.appendChild(title);
+      if (item.detail) {
+        const sub = document.createElement("span");
+        sub.className = "nv-queue-row-sub";
+        sub.textContent = item.detail;
+        main.appendChild(sub);
+      }
+      const badge = document.createElement("span");
+      badge.className = "nv-queue-badge";
+      badge.textContent = STATUS_LABELS[item.status];
+      row.append(main, badge);
+      list.appendChild(row);
+    });
+    container.appendChild(list);
+  }
+  function syncQueueTabState(container, callbacks = {}) {
+    const st = get();
+    const mode = (st == null ? void 0 : st.queue.mode) === "track" && st.queue.items.length > 0 ? "track" : "edit";
+    if (mode === "track" || container.dataset.nvQueueMode !== mode) {
+      renderQueueTab(container, callbacks);
+      return;
+    }
+    const isAdding = Boolean(st == null ? void 0 : st.flags.isAddingProducts);
+    const textarea = container.querySelector("#productsInput");
+    if (textarea) {
+      textarea.disabled = isAdding;
+      if (document.activeElement !== textarea) {
+        textarea.value = getEditableQueueText();
+      }
+    }
+    const startBtn = container.querySelector("#startAdding");
+    const stopBtn = container.querySelector("#stopAdding");
+    startBtn == null ? void 0 : startBtn.classList.toggle("nv-hidden", isAdding);
+    stopBtn == null ? void 0 : stopBtn.classList.toggle("nv-hidden", !isAdding);
+  }
+  function renderQueueTab(container, callbacks) {
+    const st = get();
+    const mode = (st == null ? void 0 : st.queue.mode) === "track" && st.queue.items.length > 0 ? "track" : "edit";
+    container.replaceChildren();
+    container.className = "nv-tab-panel";
+    container.dataset.nvQueueMode = mode;
+    appendRouteBannerIfNeeded(container);
+    if (mode === "track") {
+      renderTrackMode(container, callbacks);
+    } else {
+      renderEditMode(container, callbacks);
+    }
+  }
   let appCallbacks$1 = {};
+  let unsubscribeLogs = null;
   function getCounts() {
     const st = get();
+    const queueTotal = (st == null ? void 0 : st.queue.mode) === "track" && st.queue.items.length > 0 ? st.queue.items.length : (st == null ? void 0 : st.queue.products.length) || 0;
     return {
-      queue: (st == null ? void 0 : st.queue.products.length) || 0,
+      queue: queueTotal,
       captured: (st == null ? void 0 : st.capturedProducts.length) || 0,
-      failed: (st == null ? void 0 : st.failed.data.length) || 0
+      failed: (st == null ? void 0 : st.failed.data.length) || 0,
+      logs: getLogEntries().length
     };
   }
   function updateBadgesAndPill() {
@@ -1680,13 +2037,14 @@
     setTabText("queue", `Cola (${counts.queue})`);
     setTabText("captured", `Capturados (${counts.captured})`);
     setTabText("failed", `Fallidos (${counts.failed})`);
+    setTabText("logs", `Logs (${counts.logs})`);
     const pill = document.getElementById("nvFloatingPill");
     if (pill) {
       pill.textContent = isAdding ? `Novaventa (${counts.queue} en cola)` : `Novaventa (${counts.captured})`;
     }
   }
   function applyActiveTabUI(activeTab) {
-    const tabs = ["queue", "captured", "failed"];
+    const tabs = ["queue", "captured", "failed", "logs"];
     tabs.forEach((tab) => {
       const btn = document.querySelector(`[data-nv-tab="${tab}"]`);
       btn == null ? void 0 : btn.classList.toggle("nv-tab-btn--active", tab === activeTab);
@@ -1746,12 +2104,24 @@
     if (panel) {
       renderFailedTab(panel, appCallbacks$1, () => {
         const queuePanel = document.getElementById("nvPanel_queue");
-        if (queuePanel) syncQueueTabState(queuePanel);
+        if (queuePanel) syncQueueTabState(queuePanel, appCallbacks$1);
         switchDrawerTab("queue");
         showFailedProductsDetails();
       });
     }
     updateBadgesAndPill();
+  }
+  function refreshLogsPanel() {
+    const panel = document.getElementById("nvPanel_logs");
+    if (panel) renderLogsTab(panel);
+    updateBadgesAndPill();
+  }
+  function syncLogToggleButton() {
+    const btn = document.getElementById("nvLogButton");
+    if (!btn) return;
+    const active = isDebugEnabled();
+    btn.textContent = active ? "Log: ON" : "Log: OFF";
+    btn.classList.toggle("nv-header-btn--active", active);
   }
   function ensureFloatingPill(isCollapsed) {
     let pill = document.getElementById("nvFloatingPill");
@@ -1795,8 +2165,9 @@
         applyDrawerWidth(existing, uiSt.drawerWidth);
         applyDrawerVisibility(existing, pill, uiSt.isCollapsed);
         applyActiveTabUI(uiSt.activeTab);
+        syncLogToggleButton();
         const queuePanel2 = document.getElementById("nvPanel_queue");
-        if (queuePanel2) syncQueueTabState(queuePanel2);
+        if (queuePanel2) syncQueueTabState(queuePanel2, appCallbacks$1);
         updateBadgesAndPill();
         return;
       }
@@ -1820,14 +2191,10 @@
       const actions = document.createElement("div");
       actions.className = "nv-header-actions";
       actions.appendChild(createHeaderButton("↺", "Restaurar ancho por defecto", () => resetDrawerLayout(appCallbacks$1), "nvResetWidthBtn"));
-      const refreshLogLabel = (btn) => {
-        btn.textContent = getLogLevel() === "debug" ? "Depurar" : "Log";
-      };
-      const logBtn = createHeaderButton("Log", "Alternar nivel de registro", () => {
-        setLogLevel(getLogLevel() === "debug" ? "info" : "debug");
-        refreshLogLabel(logBtn);
+      const logBtn = createHeaderButton("Log: OFF", "Activar/desactivar logs detallados (debug)", () => {
+        setLogLevel(isDebugEnabled() ? "info" : "debug");
+        syncLogToggleButton();
       }, "nvLogButton");
-      refreshLogLabel(logBtn);
       actions.appendChild(logBtn);
       actions.appendChild(createHeaderButton("JSON", "Exportar respaldo JSON", () => {
         const current = get();
@@ -1844,7 +2211,7 @@
       shell.appendChild(header);
       const tabBar = document.createElement("nav");
       tabBar.className = "nv-tab-bar";
-      ["queue", "captured", "failed"].forEach((tab) => {
+      ["queue", "captured", "failed", "logs"].forEach((tab) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "nv-tab-btn";
@@ -1865,15 +2232,24 @@
       capturedPanel.id = "nvPanel_captured";
       const failedPanel = document.createElement("div");
       failedPanel.id = "nvPanel_failed";
-      body.append(queuePanel, capturedPanel, failedPanel);
+      const logsPanel = document.createElement("div");
+      logsPanel.id = "nvPanel_logs";
+      body.append(queuePanel, capturedPanel, failedPanel, logsPanel);
       shell.appendChild(body);
       drawer.appendChild(shell);
       (document.body || document.documentElement).prepend(drawer);
+      syncLogToggleButton();
       renderQueueTab(queuePanel, appCallbacks$1);
       applyActiveTabUI(uiSt.activeTab);
       bindDrawerLayout(drawer, handle, (width) => setUI({ drawerWidth: width }));
+      unsubscribeLogs == null ? void 0 : unsubscribeLogs();
+      unsubscribeLogs = subscribeLogs(() => {
+        syncLogToggleButton();
+        refreshLogsPanel();
+      });
       showCapturedProducts();
       showFailedProductsDetails();
+      refreshLogsPanel();
       (_a = appCallbacks$1.onInit) == null ? void 0 : _a.call(appCallbacks$1);
       updateBadgesAndPill();
     });
@@ -1928,19 +2304,28 @@
       person
     };
   }
-  function captureProductData(quantity = 1, rootEl) {
+  function commitCapturedProduct(productData) {
     const st = get();
-    const person = st.currentEntry.person || "";
-    const fallbackCode = st.currentEntry.codeFromLine || "";
-    const parsedLineQty = Math.max(1, parseInt(st.currentEntry.qtyFromLine || "1", 10) || 1);
-    const targetQty = Math.max(1, Math.floor(quantity) || parsedLineQty);
-    const root = rootEl ?? getOrderBarRoot();
-    const productData = extractFromSelectedCard(root, fallbackCode, targetQty, person);
     const capturedProducts = st.capturedProducts.slice();
     capturedProducts.push(productData);
     setCaptured(capturedProducts);
     showCapturedProducts();
     return productData;
+  }
+  function captureAgotadoProductData(baseProduct, warningInfo) {
+    const st = get();
+    const enriched = {
+      ...baseProduct,
+      code: baseProduct.code || (warningInfo == null ? void 0 : warningInfo.cl) || "",
+      name: baseProduct.name || (warningInfo == null ? void 0 : warningInfo.name) || "",
+      variant: (warningInfo == null ? void 0 : warningInfo.page) ? `Pág. ${warningInfo.page}` : baseProduct.variant || ""
+    };
+    const arr = st.failed.data.slice();
+    arr.push(enriched);
+    setFailed(st.failed.text, arr);
+    showFailedProductsDetails();
+    log("info", "Agotado capturado (datos)", enriched);
+    return enriched;
   }
   function captureFailedProductData(sourceEl) {
     try {
@@ -1983,8 +2368,101 @@
       return null;
     }
   }
+  async function waitForTypeaheadResult(root, expectedCode, opts) {
+    const { timeouts, shouldAbort, delayFn } = opts;
+    await clearSearchInput(root, delayFn);
+    await waitForCondition(() => getTypeaheadOptions(root).length === 0, {
+      timeoutMs: Math.min(800, timeouts.clearSelectedMs),
+      intervalMs: Math.min(100, timeouts.pollMs),
+      shouldAbort,
+      delayFn
+    });
+    if (shouldAbort()) return { kind: "aborted" };
+    const searchInput = getSearchInput(root);
+    if (!searchInput) return { kind: "missing_input" };
+    const staleNoResultsEl = getNoResultsElement(root);
+    setReactInputValue(searchInput, expectedCode);
+    const searchStartedAt = Date.now();
+    let skipped = false;
+    let result = null;
+    try {
+      setCooldown(`Buscando código ${expectedCode}...`, timeouts.searchMs, () => {
+        skipped = true;
+      });
+      result = await waitForCondition(
+        () => {
+          const matched = findTypeaheadOptionByCode(root, expectedCode);
+          if (matched) return { kind: "found", option: matched };
+          const currentNoResultsEl = getNoResultsElement(root);
+          if (!currentNoResultsEl) return null;
+          if (currentNoResultsEl !== staleNoResultsEl) {
+            return { kind: "no_results" };
+          }
+          if (Date.now() - searchStartedAt >= timeouts.staleNoResultsGraceMs) {
+            return { kind: "no_results" };
+          }
+          return null;
+        },
+        {
+          timeoutMs: timeouts.searchMs,
+          intervalMs: timeouts.pollMs,
+          shouldAbort: () => skipped || shouldAbort(),
+          delayFn
+        }
+      );
+    } finally {
+      hideCooldown();
+    }
+    if (shouldAbort()) return { kind: "aborted" };
+    if (skipped) return { kind: "skipped" };
+    if (!result) return { kind: "timeout" };
+    return result;
+  }
+  async function submitSelectedAndAwaitOutcome(root, expectedCode, addBtn, opts) {
+    const { timeouts, shouldAbort, delayFn } = opts;
+    const priorWarning = extractWarningAgotadoInfo();
+    const priorEl = (priorWarning == null ? void 0 : priorWarning.el) ?? null;
+    const priorCl = (priorWarning == null ? void 0 : priorWarning.cl) ?? "";
+    addBtn.click();
+    const race = await waitForCondition(
+      () => {
+        const info = extractWarningAgotadoInfo();
+        if (info && info.cl === expectedCode && (info.el !== priorEl || priorCl !== expectedCode)) {
+          return { kind: "agotado", warningInfo: info };
+        }
+        if (!getSelectedProductCard(root) && Boolean(getSearchInput(root))) {
+          return { kind: "reset" };
+        }
+        return null;
+      },
+      {
+        timeoutMs: timeouts.resetMs,
+        intervalMs: timeouts.pollMs,
+        shouldAbort,
+        delayFn
+      }
+    );
+    if (shouldAbort()) return { outcome: "aborted" };
+    if ((race == null ? void 0 : race.kind) === "agotado") {
+      return { outcome: "agotado", warningInfo: race.warningInfo };
+    }
+    if ((race == null ? void 0 : race.kind) === "reset") {
+      await delayFn(timeouts.postResetSettleMs);
+      if (shouldAbort()) return { outcome: "aborted" };
+      const settled = extractWarningAgotadoInfo();
+      if (settled && settled.cl === expectedCode) {
+        return { outcome: "agotado", warningInfo: settled };
+      }
+      return { outcome: "added", resetTimedOut: false };
+    }
+    const fallbackWarning = extractWarningAgotadoInfo();
+    if (fallbackWarning && fallbackWarning.cl === expectedCode) {
+      return { outcome: "agotado", warningInfo: fallbackWarning };
+    }
+    return { outcome: "added", resetTimedOut: true };
+  }
   function createOrderRunner(deps = {}) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f, _g;
     const delayFn = deps.delayFn ?? delay;
     const randomDelayFn = deps.randomDelayFn ?? randomDelay;
     const alertFn = deps.alertFn ?? ((msg) => alert(msg));
@@ -1995,7 +2473,9 @@
       searchMs: ((_b = deps.timeouts) == null ? void 0 : _b.searchMs) ?? 1e4,
       selectMs: ((_c = deps.timeouts) == null ? void 0 : _c.selectMs) ?? 6e3,
       resetMs: ((_d = deps.timeouts) == null ? void 0 : _d.resetMs) ?? 8e3,
-      pollMs: ((_e = deps.timeouts) == null ? void 0 : _e.pollMs) ?? 200
+      pollMs: ((_e = deps.timeouts) == null ? void 0 : _e.pollMs) ?? 200,
+      staleNoResultsGraceMs: ((_f = deps.timeouts) == null ? void 0 : _f.staleNoResultsGraceMs) ?? 4500,
+      postResetSettleMs: ((_g = deps.timeouts) == null ? void 0 : _g.postResetSettleMs) ?? 400
     };
     let activeRunId = 0;
     const isRunActive = (runId) => {
@@ -2014,13 +2494,10 @@
       syncUi();
       alertFn(errorMessage);
     };
-    const recordFailedLine = (rawLine, sourceEl) => {
+    const appendFailedLine = (rawLine) => {
       const st = get();
-      const failedText = `${st.failed.text || ""}${rawLine}
-`;
-      setFailed(failedText, st.failed.data);
-      captureFailedProductData(sourceEl);
-      showFailedProductsDetails();
+      setFailed(`${st.failed.text || ""}${rawLine}
+`, st.failed.data);
     };
     const advanceQueue = () => {
       const st = get();
@@ -2029,8 +2506,15 @@
       setQueue(nextQueue);
       syncUi();
     };
-    const failAndAdvance = async (runId, rawLine, message, sourceEl, root) => {
-      recordFailedLine(rawLine, sourceEl);
+    const failAndAdvance = async (runId, itemId, rawLine, message, status, detail, sourceEl, root, agotadoFallback) => {
+      appendFailedLine(rawLine);
+      if (agotadoFallback) {
+        captureAgotadoProductData(agotadoFallback.base, agotadoFallback.warning);
+      } else {
+        captureFailedProductData(sourceEl);
+      }
+      showFailedProductsDetails();
+      if (itemId !== null) updateQueueItemStatus(itemId, status, detail);
       reportError(message, { ui: true, level: "warn", timeoutMs: 4500 });
       if (root) {
         await clearSelectedProduct(root, {
@@ -2045,19 +2529,29 @@
       await randomDelayFn(500, 900);
       await processNext(runId);
     };
+    const resolveActiveItem = () => {
+      const st = get();
+      if (st.queue.products.length === 0) return null;
+      if (st.queue.items.length === 0) {
+        startQueueTracking(st.queue.products, parseEntryLine);
+      }
+      const items = get().queue.items;
+      const active = items.find((i) => i.status === "pending" || i.status === "processing");
+      return { rawLine: get().queue.products[0], itemId: active ? active.id : null };
+    };
     const processNext = async (runId = activeRunId) => {
       if (!isRunActive(runId)) return;
-      const st = get();
-      const products = st.queue.products;
-      if (products.length === 0) {
+      const active = resolveActiveItem();
+      if (!active) {
         setFlags({ isAddingProducts: false });
         syncUi();
         alertFn("¡Todos los productos de la cola han sido procesados!");
         return;
       }
-      const rawLine = products[0];
+      const { rawLine, itemId } = active;
       const { code, quantity, person } = parseEntryLine(rawLine);
       if (!code) {
+        if (itemId !== null) updateQueueItemStatus(itemId, "error", "Código inválido");
         handleError("Código de producto inválido en la cola.");
         return;
       }
@@ -2072,79 +2566,48 @@
       }
       const shouldAbort = () => !isRunActive(runId);
       const expectedCode = normalizeCode(code);
-      setCurrentEntry({
-        person: person || "",
-        qtyFromLine: String(quantity || "1"),
-        codeFromLine: expectedCode
-      });
+      setCurrentEntry({ person: person || "", qtyFromLine: String(quantity || "1"), codeFromLine: expectedCode });
+      if (itemId !== null) {
+        updateQueueItemStatus(itemId, "processing");
+        syncUi();
+      }
       log("info", `Procesando código ${expectedCode} cantidad ${quantity} persona "${person}"`);
       if (getOrderBarState(root) === "selected") {
-        const cleared = await clearSelectedProduct(root, {
-          timeoutMs: timeouts.clearSelectedMs,
-          shouldAbort,
-          delayFn
-        });
+        const cleared = await clearSelectedProduct(root, { timeoutMs: timeouts.clearSelectedMs, shouldAbort, delayFn });
         if (shouldAbort()) return;
         if (!cleared) {
+          if (itemId !== null) updateQueueItemStatus(itemId, "error", "No se pudo limpiar selección");
           handleError("No se pudo limpiar el producto seleccionado anterior.");
           return;
         }
       }
-      await clearSearchInput(root, delayFn);
-      await waitForCondition(
-        () => !hasNoResults(root) && getTypeaheadOptions(root).length === 0,
-        { timeoutMs: 1200, intervalMs: Math.min(100, timeouts.pollMs), shouldAbort, delayFn }
-      );
-      if (shouldAbort()) return;
-      const searchInput = getSearchInput(root);
-      if (!searchInput) {
-        await failAndAdvance(runId, rawLine, `Buscador no disponible para ${expectedCode}`, null, root);
+      const searchRes = await waitForTypeaheadResult(root, expectedCode, { timeouts, shouldAbort, delayFn });
+      if (searchRes.kind === "aborted" || shouldAbort()) return;
+      if (searchRes.kind !== "found") {
+        const msgMap = {
+          missing_input: [`Buscador no disponible para ${expectedCode}`, "Sin buscador"],
+          skipped: [`Producto saltado: ${expectedCode}`, "Saltado"],
+          no_results: [`Sin resultados para el código: ${expectedCode}`, "Sin resultados"],
+          timeout: [`Tiempo agotado esperando resultado para: ${expectedCode}`, "Tiempo agotado"]
+        };
+        const [msg, detail] = msgMap[searchRes.kind] || [`Error buscando ${expectedCode}`, "Error"];
+        await failAndAdvance(runId, itemId, rawLine, msg, "error", detail, null, root);
         return;
       }
-      setReactInputValue(searchInput, expectedCode);
-      let skipped = false;
-      let searchResult = null;
-      try {
-        setCooldown(`Buscando código ${expectedCode}...`, timeouts.searchMs, () => {
-          skipped = true;
-        });
-        searchResult = await waitForCondition(
-          () => {
-            if (hasNoResults(root)) return { kind: "no_results" };
-            const matched = findTypeaheadOptionByCode(root, expectedCode);
-            return matched ? { kind: "found", option: matched } : null;
-          },
-          {
-            timeoutMs: timeouts.searchMs,
-            intervalMs: timeouts.pollMs,
-            shouldAbort: () => skipped || shouldAbort(),
-            delayFn
-          }
-        );
-      } finally {
-        hideCooldown();
-      }
-      if (shouldAbort()) return;
-      if (skipped || !searchResult || searchResult.kind === "no_results") {
-        const reason = skipped ? `Producto saltado: ${expectedCode}` : (searchResult == null ? void 0 : searchResult.kind) === "no_results" ? `Sin resultados para el código: ${expectedCode}` : `Tiempo agotado esperando resultado para: ${expectedCode}`;
-        await failAndAdvance(runId, rawLine, reason, null, root);
-        return;
-      }
-      const matchedOption = searchResult.option;
+      const matchedOption = searchRes.option;
       if (isTypeaheadOptionOutOfStock(matchedOption)) {
-        await failAndAdvance(runId, rawLine, `Producto agotado: ${expectedCode}`, matchedOption, root);
+        await failAndAdvance(runId, itemId, rawLine, `Producto agotado: ${expectedCode}`, "agotado", "Agotado", matchedOption, root);
         return;
       }
       const optionBtn = getOptionButton(matchedOption);
       if (!optionBtn || optionBtn.disabled) {
-        await failAndAdvance(runId, rawLine, `Opción no seleccionable para ${expectedCode}`, matchedOption, root);
+        await failAndAdvance(runId, itemId, rawLine, `Opción no seleccionable para ${expectedCode}`, "error", "No seleccionable", matchedOption, root);
         return;
       }
       optionBtn.click();
       const addReadyBtn = await waitForCondition(
         () => {
-          if (!getSelectedProductCard(root)) return null;
-          if (getSelectedProductCl(root) !== expectedCode) return null;
+          if (!getSelectedProductCard(root) || getSelectedProductCl(root) !== expectedCode) return null;
           const btn = getAddProductButton(root);
           return btn && !btn.disabled ? btn : null;
         },
@@ -2152,8 +2615,7 @@
       );
       if (shouldAbort()) return;
       if (!addReadyBtn) {
-        const fallbackEl = getSelectedProductCard(root) || matchedOption;
-        await failAndAdvance(runId, rawLine, `No se habilitó Agregar Producto para ${expectedCode}`, fallbackEl, root);
+        await failAndAdvance(runId, itemId, rawLine, `No se habilitó Agregar Producto para ${expectedCode}`, "error", "Botón deshabilitado", getSelectedProductCard(root) || matchedOption, root);
         return;
       }
       const quantityInt = Math.max(1, parseInt(quantity || "1", 10) || 1);
@@ -2162,25 +2624,22 @@
       const verifiedCl = getSelectedProductCl(root);
       const finalAddBtn = getAddProductButton(root);
       if (verifiedCl !== expectedCode || !finalAddBtn || finalAddBtn.disabled) {
-        await failAndAdvance(
-          runId,
-          rawLine,
-          `Verificación final fallida para ${expectedCode} (CL activo: ${verifiedCl || "ninguno"})`,
-          getSelectedProductCard(root),
-          root
-        );
+        await failAndAdvance(runId, itemId, rawLine, `Verificación final fallida para ${expectedCode}`, "error", "CL no coincide", getSelectedProductCard(root), root);
         return;
       }
-      captureProductData(finalQty, root);
-      finalAddBtn.click();
-      const resetDone = await waitForCondition(
-        () => !getSelectedProductCard(root) && Boolean(getSearchInput(root)),
-        { timeoutMs: timeouts.resetMs, intervalMs: timeouts.pollMs, shouldAbort, delayFn }
-      );
-      if (shouldAbort()) return;
-      if (!resetDone) {
+      const pendingProduct = extractFromSelectedCard(root, expectedCode, finalQty, person || "");
+      const outcome = await submitSelectedAndAwaitOutcome(root, expectedCode, finalAddBtn, { timeouts, shouldAbort, delayFn });
+      if (outcome.outcome === "aborted" || shouldAbort()) return;
+      if (outcome.outcome === "agotado") {
+        const pageTxt = outcome.warningInfo.page ? `Pág. ${outcome.warningInfo.page}` : "Agotado";
+        await failAndAdvance(runId, itemId, rawLine, `Producto agotado (${pageTxt}): ${expectedCode}`, "agotado", pageTxt, null, root, { base: pendingProduct, warning: outcome.warningInfo });
+        return;
+      }
+      if (outcome.resetTimedOut) {
         log("warn", `La barra no volvió automáticamente a Estado 1 tras agregar ${expectedCode}`);
       }
+      commitCapturedProduct(pendingProduct);
+      if (itemId !== null) updateQueueItemStatus(itemId, "added", `x${finalQty}`);
       await randomDelayFn(1800, 3e3);
       if (shouldAbort()) return;
       log("info", `Producto ${expectedCode} (x${finalQty}) agregado correctamente.`);
@@ -2191,8 +2650,9 @@
       start: (text) => {
         activeRunId++;
         const runId = activeRunId;
+        const lines = text.split("\n").map((s) => s.trim()).filter(Boolean);
         setFlags({ isAddingProducts: true });
-        setQueue(text.split("\n").map((s) => s.trim()).filter(Boolean));
+        startQueueTracking(lines, parseEntryLine);
         syncUi();
         processNext(runId).catch((e) => log("error", "Error iniciando proceso maestro", e));
       },

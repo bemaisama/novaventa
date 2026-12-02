@@ -32,7 +32,32 @@ declare global {
     person?: string;
   }
 
-  type DrawerTab = 'queue' | 'captured' | 'failed';
+  type DrawerTab = 'queue' | 'captured' | 'failed' | 'logs';
+  type LogLevel = 'error' | 'warn' | 'info' | 'debug';
+  type QueueItemStatus = 'pending' | 'processing' | 'added' | 'agotado' | 'error';
+
+  interface LogEntry {
+    ts: string;
+    level: LogLevel;
+    message: string;
+  }
+
+  interface QueueTrackItem {
+    id: number;
+    raw: string;
+    code: string;
+    quantity: number;
+    person: string;
+    status: QueueItemStatus;
+    detail?: string;
+  }
+
+  interface WarningAgotadoInfo {
+    el: HTMLElement;
+    cl: string;
+    name: string;
+    page: string;
+  }
 
   interface UIState {
     isCollapsed: boolean;
@@ -44,7 +69,11 @@ declare global {
     version: number;
     ui: UIState;
     flags: { isAddingProducts: boolean };
-    queue: { products: string[] };
+    queue: {
+      products: string[];
+      items: QueueTrackItem[];
+      mode: 'edit' | 'track';
+    };
     capturedProducts: Product[];
     failed: { text: string; data: Product[] };
     currentEntry: { person: string; qtyFromLine: string; codeFromLine: string };

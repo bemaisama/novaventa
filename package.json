@@ -1,7 +1,7 @@
 {
   "name": "novaventa",
-  "version": "3.1.7",
-  "description": "Extensión de Chrome que automatiza la carga de pedidos en el sitio de Novaventa, agrega una interfaz flotante para ingresar códigos, captura productos visibles, muestra panel de productos capturados/fallidos y genera vistas listas para pegar en Google Docs (HTML o PNG recortado).",
+  "version": "3.1.8",
+  "description": "UserScript de Tampermonkey (Side Drawer acoplado) que automatiza la carga de pedidos en Novaventa /realizar-pedido, detecta agotados, registra logs en vivo y genera reportes para Google Docs y Sheets.",
   "main": "automation_novaventa.ts",
   "directories": {
     "test": "tests"

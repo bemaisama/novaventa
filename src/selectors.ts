@@ -43,8 +43,33 @@ export function getTypeaheadOptions(root: ParentNode): HTMLLIElement[] {
   return Array.from(root.querySelectorAll<HTMLLIElement>('li[role="option"]'));
 }
 
+export function getNoResultsElement(root: ParentNode): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[class*="buscador-input_no-results-found"]');
+}
+
 export function hasNoResults(root: ParentNode): boolean {
-  return root.querySelector('[class*="buscador-input_no-results-found"]') !== null;
+  return getNoResultsElement(root) !== null;
+}
+
+export function getWarningAgotadoElement(doc: ParentNode = document): HTMLElement | null {
+  return doc.querySelector<HTMLElement>(
+    '[class*="warning-agotado_warning-agotado"]:not([class*="__container-mensaje"]):not([class*="__producto"])'
+  );
+}
+
+export function extractWarningAgotadoInfo(
+  doc: ParentNode = document
+): WarningAgotadoInfo | null {
+  const el = getWarningAgotadoElement(doc);
+  if (!el) return null;
+  const cl = extractClCode(el.querySelector('[class*="__cl-container__cl"]')?.textContent);
+  const name = (
+    el.querySelector('[class*="__producto__descripcion"]')?.textContent ||
+    el.querySelector('[class*="__producto__marca"]')?.textContent ||
+    ''
+  ).trim();
+  const page = (el.querySelector('[class*="__cl-container__pagina"]')?.textContent || '').trim();
+  return { el, cl, name, page };
 }
 
 export function getOptionButton(optionEl: Element): HTMLButtonElement | null {

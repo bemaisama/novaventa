@@ -1,6 +1,6 @@
 # Novaventa Full Plus - UserScript (Tampermonkey)
 
-![Version](https://img.shields.io/badge/version-3.1.7-blue.svg)
+![Version](https://img.shields.io/badge/version-3.1.8-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Tampermonkey_|_Chromium-green.svg)
 ![Build](https://img.shields.io/badge/build-Vite_+_TypeScript-646CFF.svg)
 

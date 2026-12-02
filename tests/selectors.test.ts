@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { extractFromSelectedCard, extractFromTypeaheadOption } from '../src/capture.js';
 import {
+  extractWarningAgotadoInfo,
   findTypeaheadOptionByCode,
   getAddProductButton,
   getClearSelectionButton,
+  getNoResultsElement,
   getOptionButton,
   getOrderBarRoot,
   getOrderBarState,
@@ -14,6 +16,7 @@ import {
   getSearchInput,
   getSelectedProductCard,
   getSelectedProductCl,
+  getWarningAgotadoElement,
   hasNoResults,
   isOrderEntryPage,
   isTypeaheadOptionOutOfStock,
@@ -149,6 +152,23 @@ describe('Novaventa /realizar-pedido selectors & state detection', () => {
       quantity: 3,
       image: 'https://storage.googleapis.com/cdn-novaventa/tienda_virtual/2026/images/c18/300/46654.webp',
       person: 'Juan',
+    });
+  });
+
+  it('extracts getNoResultsElement and verbatim warning-agotado (CL 43451, Pág. 8) metadata', () => {
+    const root = mountFixture(STATE_2C_NO_RESULTS);
+    expect(getNoResultsElement(root)).not.toBeNull();
+
+    document.body.innerHTML = `<div class="warning-agotado_warning-agotado__cCVgd"><div class="warning-agotado_warning-agotado__container-mensaje__14vmH"><div class="warning-agotado_warning-agotado__container-mensaje__badge__f46P2">AGOTADO</div><div class="warning-agotado_warning-agotado__container-mensaje__content__Mzp_A"><i class="fa-solid fa-face-frown warning-agotado_icon__mZBbT" role="img" title="Icon of face-frown" aria-hidden="true" style="font-size: 18px;"></i><span class="sr-only">Icon of face-frown</span><p class="warning-agotado_warning-agotado__container-mensaje__text__Mf_fk">El producto que intentas agregar no está disponible en este momento.</p></div></div><div class="warning-agotado_warning-agotado__producto__XIlqF"><span class="warning-agotado_warning-agotado__producto__marca__o5cYS">Crema Corporal Goicochea Semilla de Algodón x400ml</span><span class="warning-agotado_warning-agotado__producto__cl-container__1dsHu"><span class="warning-agotado_warning-agotado__producto__cl-container__cl__5b8DY">CL: 43451</span><i class="fa-solid fa-book-open warning-agotado_icon__mZBbT" role="img" title="Icon of book-open" aria-hidden="true" style="font-size: 13px;"></i><span class="sr-only">Icon of book-open</span><span class="warning-agotado_warning-agotado__producto__cl-container__pagina__2050U"> 8</span></span><p class="warning-agotado_warning-agotado__producto__descripcion__WCOtZ">Crema Corporal Goicochea Semilla de Algodón x400ml</p></div></div>`;
+
+    const el = getWarningAgotadoElement(document);
+    expect(el).not.toBeNull();
+    const info = extractWarningAgotadoInfo(document);
+    expect(info).toEqual({
+      el,
+      cl: '43451',
+      name: 'Crema Corporal Goicochea Semilla de Algodón x400ml',
+      page: '8',
     });
   });
 });

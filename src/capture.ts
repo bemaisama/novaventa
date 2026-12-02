@@ -83,6 +83,15 @@ export function extractFromTypeaheadOption(
   };
 }
 
+export function commitCapturedProduct(productData: Product): Product {
+  const st = get()!;
+  const capturedProducts = st.capturedProducts.slice();
+  capturedProducts.push(productData);
+  setCaptured(capturedProducts);
+  showCapturedProducts();
+  return productData;
+}
+
 export function captureProductData(quantity = 1, rootEl?: ParentNode | null): Product {
   const st = get()!;
   const person = st.currentEntry.person || '';
@@ -92,11 +101,26 @@ export function captureProductData(quantity = 1, rootEl?: ParentNode | null): Pr
   const root = rootEl ?? getOrderBarRoot();
 
   const productData = extractFromSelectedCard(root, fallbackCode, targetQty, person);
-  const capturedProducts = st.capturedProducts.slice();
-  capturedProducts.push(productData);
-  setCaptured(capturedProducts);
-  showCapturedProducts();
-  return productData;
+  return commitCapturedProduct(productData);
+}
+
+export function captureAgotadoProductData(
+  baseProduct: Product,
+  warningInfo?: WarningAgotadoInfo | null
+): Product {
+  const st = get()!;
+  const enriched: Product = {
+    ...baseProduct,
+    code: baseProduct.code || warningInfo?.cl || '',
+    name: baseProduct.name || warningInfo?.name || '',
+    variant: warningInfo?.page ? `Pág. ${warningInfo.page}` : baseProduct.variant || '',
+  };
+  const arr = st.failed.data.slice();
+  arr.push(enriched);
+  setFailed(st.failed.text, arr);
+  showFailedProductsDetails();
+  log('info', 'Agotado capturado (datos)', enriched);
+  return enriched;
 }
 
 export function captureFailedProductData(sourceEl?: Element | null): Product | null {

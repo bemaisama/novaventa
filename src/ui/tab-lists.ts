@@ -5,7 +5,7 @@ import {
   openSubtotalsTable,
 } from '../exporters.js';
 import { renderProductItem, renderSummary } from '../renderers.js';
-import { get, setCaptured, setFailed, setQueue } from '../state.js';
+import { get, setCaptured, setFailed, setQueue, setQueueMode } from '../state.js';
 import { dedupeProducts, parsePrice } from '../utils.js';
 
 function createEmptyState(message: string): HTMLParagraphElement {
@@ -173,6 +173,7 @@ export function renderFailedTab(
       }
       const lines = failedText.split('\n').filter(Boolean);
       setQueue([...lines, ...(current?.queue.products || [])]);
+      setQueueMode('edit');
       setFailed('', []);
       alert(`Reinyectados ${lines.length} productos a la cola`);
       onRetryRedirect();

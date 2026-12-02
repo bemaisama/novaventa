@@ -88,9 +88,20 @@ export async function clearSearchInput(
   delayFn: (ms: number) => Promise<void> = delay
 ): Promise<void> {
   const input = getSearchInput(root);
-  if (!input || input.value === '') return;
-  setReactInputValue(input, '');
-  await delayFn(150);
+  if (!input) return;
+
+  if (input.value !== '') {
+    setReactInputValue(input, '');
+  }
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+  input.blur();
+  await delayFn(200);
+
+  if (input.value !== '') {
+    setReactInputValue(input, '');
+    input.blur();
+    await delayFn(150);
+  }
 }
 
 function readQtyValue(qtyInput: HTMLInputElement | null, fallback = 1): number {

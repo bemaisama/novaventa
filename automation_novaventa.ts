@@ -1,4 +1,5 @@
 import './content.css';
+import './src/styles/drawer-tabs.css';
 import { installUiObserver, registerKeyboardShortcuts } from './src/dom-actions.js';
 import { createOrderRunner } from './src/order-runner.js';
 import { init as initState, setCaptured, setFailed } from './src/state.js';
