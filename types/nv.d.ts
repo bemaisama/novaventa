@@ -32,10 +32,12 @@ declare global {
     person?: string;
   }
 
+  type DrawerTab = 'queue' | 'captured' | 'failed';
+
   interface UIState {
-    isMinimized: boolean;
-    isPinned: boolean;
-    windowPosition: { left: string; top: string; width: string; height: string } | null;
+    isCollapsed: boolean;
+    drawerWidth: number;
+    activeTab: DrawerTab;
   }
 
   interface AppState {
@@ -63,7 +65,6 @@ declare global {
     onClearFailed: () => void;
     onClearCaptured: () => void;
     onInit?: () => void;
-    onCaptureVisible?: () => void;
   }
 }
 export {};

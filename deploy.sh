@@ -19,13 +19,13 @@ fi
 echo -e "${YELLOW}ℹ Verificando dependencias...${NC}"
 npm install --no-audit --no-fund --silent
 
-echo -e "${YELLOW}[1.5/6] 🔍 Ejecutando análisis estático de tipos (Typecheck)...${NC}"
+echo -e "${YELLOW}[1/7] 🔍 Ejecutando análisis estático de tipos (Typecheck)...${NC}"
 npm run typecheck
 
-echo -e "${YELLOW}[1/6] 🧪 Ejecutando pruebas unitarias (Fail-Fast)...${NC}"
+echo -e "${YELLOW}[2/7] 🧪 Ejecutando pruebas unitarias (Fail-Fast)...${NC}"
 npm run test
 
-echo -e "${YELLOW}[2/6] 📦 Incrementando la versión del proyecto (Bump)...${NC}"
+echo -e "${YELLOW}[3/7] 📦 Incrementando la versión del proyecto (Bump)...${NC}"
 cat << 'EOF' > bump.cjs
 const fs = require('fs');
 let newV = '';
@@ -54,12 +54,12 @@ if [ -z "$NEW_VERSION" ]; then
 fi
 echo -e "${GREEN}✓ Versión actualizada a: v${NEW_VERSION}${NC}"
 
-echo -e "${YELLOW}[3/6] 🏗️ Construyendo el artefacto final de Tampermonkey...${NC}"
+echo -e "${YELLOW}[4/7] 🏗️ Construyendo el artefacto final de Tampermonkey...${NC}"
 npm run build
 echo -e "${GREEN}✓ Build exitoso.${NC}"
 
 # 3. Agregar todos los cambios respetando el .gitignore
-echo -e "${YELLOW}[4/6] 📝 Agregando cambios al Stage...${NC}"
+echo -e "${YELLOW}[5/7] 📝 Agregando cambios al Stage...${NC}"
 git add .
 
 COMMIT_MSG=$1
@@ -67,7 +67,7 @@ if [ -z "$COMMIT_MSG" ]; then
     COMMIT_MSG="build: bump versión a v${NEW_VERSION} y compilar"
 fi
 
-echo -e "${YELLOW}[5/6] 💾 Generando Commit...${NC}"
+echo -e "${YELLOW}[6/7] 💾 Generando Commit...${NC}"
 if git diff-index --cached --quiet HEAD --; then
     echo -e "${YELLOW}ℹ No hay archivos modificados para commitear.${NC}"
 else
@@ -75,7 +75,7 @@ else
     echo -e "${GREEN}✓ Commit creado: \"$COMMIT_MSG\"${NC}"
 fi
 
-echo -e "${YELLOW}[6/6] 🚀 Subiendo cambios al repositorio remoto...${NC}"
+echo -e "${YELLOW}[7/7] 🚀 Subiendo cambios al repositorio remoto...${NC}"
 if git rev-parse --abbrev-ref @'{u}' > /dev/null 2>&1; then
     git push
 else

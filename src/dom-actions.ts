@@ -11,6 +11,12 @@ export interface WaitConditionOptions {
   timeoutMs: number;
   intervalMs?: number;
   shouldAbort?: () => boolean;
+  delayFn?: (ms: number) => Promise<void>;
+}
+
+export interface TimingOptions {
+  delayFn?: (ms: number) => Promise<void>;
+  randomDelayFn?: (minMs: number, maxMs: number) => Promise<void>;
 }
 
 /**
@@ -37,7 +43,7 @@ export function setReactInputValue(input: HTMLInputElement, value: string): void
 
 export async function waitForCondition<T>(
   predicate: () => T | null | false | undefined,
-  { timeoutMs, intervalMs = 200, shouldAbort }: WaitConditionOptions
+  { timeoutMs, intervalMs = 200, shouldAbort, delayFn = delay }: WaitConditionOptions
 ): Promise<T | null> {
   const deadline = Date.now() + Math.max(0, timeoutMs);
   while (true) {
@@ -49,13 +55,13 @@ export async function waitForCondition<T>(
     const remaining = deadline - Date.now();
     if (remaining <= 0) return null;
 
-    await delay(Math.min(intervalMs, remaining));
+    await delayFn(Math.min(intervalMs, remaining));
   }
 }
 
 export async function clearSelectedProduct(
   root: HTMLElement,
-  opts: { timeoutMs?: number; shouldAbort?: () => boolean } = {}
+  opts: { timeoutMs?: number; shouldAbort?: () => boolean; delayFn?: (ms: number) => Promise<void> } = {}
 ): Promise<boolean> {
   if (!getSelectedProductCard(root) && getSearchInput(root)) {
     return true;
@@ -71,16 +77,20 @@ export async function clearSelectedProduct(
       timeoutMs: opts.timeoutMs ?? 4000,
       intervalMs: 150,
       shouldAbort: opts.shouldAbort,
+      delayFn: opts.delayFn,
     }
   );
   return Boolean(cleared);
 }
 
-export async function clearSearchInput(root: HTMLElement): Promise<void> {
+export async function clearSearchInput(
+  root: HTMLElement,
+  delayFn: (ms: number) => Promise<void> = delay
+): Promise<void> {
   const input = getSearchInput(root);
   if (!input || input.value === '') return;
   setReactInputValue(input, '');
-  await delay(150);
+  await delayFn(150);
 }
 
 function readQtyValue(qtyInput: HTMLInputElement | null, fallback = 1): number {
@@ -91,8 +101,10 @@ function readQtyValue(qtyInput: HTMLInputElement | null, fallback = 1): number {
 export async function adjustQuantity(
   root: HTMLElement,
   targetQty: number,
-  shouldAbort?: () => boolean
+  shouldAbort?: () => boolean,
+  timing: TimingOptions = {}
 ): Promise<number> {
+  const randDelay = timing.randomDelayFn ?? randomDelay;
   const desired = Math.max(1, Math.min(999, Math.floor(targetQty) || 1));
   const qtyInput = getQtyInput(root);
   if (desired <= 1) {
@@ -107,22 +119,22 @@ export async function adjustQuantity(
       if (shouldAbort?.()) break;
       plusBtn.click();
       steps++;
-      await randomDelay(150, 250);
+      await randDelay(150, 250);
     }
-    await randomDelay(250, 450);
+    await randDelay(250, 450);
   }
 
   const afterClickQty = readQtyValue(qtyInput, 1);
   if (afterClickQty !== desired && qtyInput && !qtyInput.disabled && !shouldAbort?.()) {
     setReactInputValue(qtyInput, String(desired));
     qtyInput.blur();
-    await randomDelay(300, 500);
+    await randDelay(300, 500);
   }
 
   return readQtyValue(qtyInput, desired);
 }
 
-let keydownBound = false;
+let shortcutController: AbortController | null = null;
 
 export function installUiObserver(onReinject: () => void): void {
   const target = document.body;
@@ -135,8 +147,8 @@ export function installUiObserver(onReinject: () => void): void {
     if (window.__nvUiObserverPaused || window.__nvUiObserverTimer) return;
     window.__nvUiObserverTimer = window.setTimeout(() => {
       try { window.__nvUiObserverTimer = null; } catch (e) { log('debug', 'Error clearing observer timer', e); }
-      if (!document.getElementById('productsInputContainer') || !document.getElementById('minimizedBar')) {
-        log('debug', 'UI/Barra no encontrada tras render SPA, reinsertando...');
+      if (!document.getElementById('nvDrawerRoot') || !document.getElementById('nvFloatingPill')) {
+        log('debug', 'Drawer/Pill no encontrado tras render SPA, reinsertando...');
         try {
           window.__nvUiObserverPaused = true;
           onReinject();
@@ -159,17 +171,20 @@ export function installUiObserver(onReinject: () => void): void {
   mo.observe(target, { childList: true, subtree: true });
 }
 
-export function registerKeyboardShortcuts(onCapture: () => void, onResetUi: () => void): void {
-  if (keydownBound) return;
-  keydownBound = true;
-  document.addEventListener('keydown', e => {
-    if (e.altKey && e.code === 'KeyC') {
-      e.preventDefault();
-      onCapture();
-    }
-    if (e.altKey && e.code === 'KeyR') {
-      e.preventDefault();
-      onResetUi();
-    }
-  });
+export function registerKeyboardShortcuts(onResetUi: () => void): AbortController {
+  if (shortcutController) {
+    shortcutController.abort();
+  }
+  shortcutController = new AbortController();
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (e.altKey && e.code === 'KeyR') {
+        e.preventDefault();
+        onResetUi();
+      }
+    },
+    { signal: shortcutController.signal }
+  );
+  return shortcutController;
 }

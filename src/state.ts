@@ -111,15 +111,39 @@ function readLegacyBool(key: string, fallback: boolean): boolean {
   }
 }
 
+type LegacyUIInput = Partial<UIState> & {
+  isMinimized?: boolean;
+  isPinned?: boolean;
+  windowPosition?: unknown;
+};
+
+export const DEFAULT_DRAWER_WIDTH = 370;
+
+function normalizeDrawerTab(tab: unknown): DrawerTab {
+  return tab === 'captured' || tab === 'failed' || tab === 'queue' ? tab : 'queue';
+}
+
+function normalizeDrawerWidth(width: unknown): number {
+  return typeof width === 'number' && Number.isFinite(width) && width > 0
+    ? Math.round(width)
+    : DEFAULT_DRAWER_WIDTH;
+}
+
+function createDefaultUIState(): UIState {
+  return {
+    isCollapsed: false,
+    drawerWidth: DEFAULT_DRAWER_WIDTH,
+    activeTab: 'queue',
+  };
+}
+
 function legacyToState(): AppState {
   const productsStr = readLegacyString('products', '');
   const products = productsStr.split('\n').map(s => s.trim()).filter(Boolean);
   const capturedProducts = readLegacyJSON<Product[]>('capturedProducts', []) || [];
   const failedText = readLegacyString('failedProducts', '');
   const failedData = readLegacyJSON<Product[]>('failedProductsData', []) || [];
-  const isMinimized = readLegacyBool('isMinimized', false);
-  const isPinned = readLegacyBool('isPinned', false);
-  const windowPosition = readLegacyJSON<UIState['windowPosition']>('windowPosition', null);
+  const isCollapsed = readLegacyBool('isMinimized', false);
   const isAddingProducts = readLegacyBool('isAddingProducts', false);
   const currentPerson = readLegacyString('currentPerson', '');
   const currentQtyFromLine = readLegacyString('currentQtyFromLine', '1');
@@ -127,7 +151,11 @@ function legacyToState(): AppState {
 
   return {
     version: VERSION,
-    ui: { isMinimized, isPinned, windowPosition },
+    ui: {
+      isCollapsed,
+      drawerWidth: DEFAULT_DRAWER_WIDTH,
+      activeTab: 'queue',
+    },
     flags: { isAddingProducts },
     queue: { products },
     capturedProducts,
@@ -143,7 +171,7 @@ function legacyToState(): AppState {
 function createEmptyState(): AppState {
   return {
     version: VERSION,
-    ui: { isMinimized: false, isPinned: false, windowPosition: null },
+    ui: createDefaultUIState(),
     flags: { isAddingProducts: false },
     queue: { products: [] },
     capturedProducts: [],
@@ -154,13 +182,14 @@ function createEmptyState(): AppState {
 
 function migrate(raw: unknown): AppState {
   if (!raw || typeof raw !== 'object') return legacyToState();
-  const data = raw as Partial<AppState>;
+  const data = raw as Partial<AppState> & { ui?: LegacyUIInput };
+  const uiRaw = data.ui;
   return {
     version: VERSION,
     ui: {
-      isMinimized: Boolean(data.ui?.isMinimized),
-      isPinned: Boolean(data.ui?.isPinned),
-      windowPosition: data.ui?.windowPosition ?? null,
+      isCollapsed: Boolean(uiRaw?.isCollapsed ?? uiRaw?.isMinimized ?? false),
+      drawerWidth: normalizeDrawerWidth(uiRaw?.drawerWidth),
+      activeTab: normalizeDrawerTab(uiRaw?.activeTab),
     },
     flags: {
       isAddingProducts: Boolean(data.flags?.isAddingProducts),
@@ -210,7 +239,7 @@ export function get(): AppState | null {
 }
 
 export function getUI(): UIState {
-  return currentState?.ui || { isMinimized: false, isPinned: false, windowPosition: null };
+  return currentState?.ui || createDefaultUIState();
 }
 
 export function setUI(part: Partial<UIState>): void {

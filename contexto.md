@@ -1,51 +1,41 @@
 # Mapa del Proyecto (Project Map) 🗺️ - Novaventa Full Plus
 
-Este documento describe la estructura de directorios y la responsabilidad técnica de cada módulo dentro de la arquitectura de la extensión, garantizando la mantenibilidad y escalabilidad.
+**Versión actual**: 3.1.7
 
-##  Archivos Raíz
+Este documento describe la estructura de directorios y la responsabilidad técnica de cada módulo dentro de la arquitectura TypeScript ESM del UserScript de Tampermonkey, garantizando modularidad, tipado estricto y un límite máximo de 350 LOC por archivo fuente.
 
-- **`content.css`**: Hoja de estilos principal para la UI inyectada (panel flotante, botones, grillas).
-- **`automation_novaventa.js`**: Entry Point y Controlador de Orquestación. Coordina el bucle asíncrono de navegación, maneja el MutationObserver principal e invoca las acciones de los módulos subyacentes (`UI`, `Capture`, `State`).
-- **`README.md`**: Documentación central, funcional y técnica de la extensión (Instrucciones, Setup, Arquitectura).
-- **`package.json` / `package-lock.json`**: Ecosistema Node.js. Define scripts base y dependencias de desarrollo (`vite`, `vitest`, `vite-plugin-monkey`).
-- **`vite.config.js`**: Configuración de empaquetado de Vite y declaración de metadatos/permisos del UserScript para Tampermonkey.
-- **`tsconfig.json`**: Configuración de TypeScript. Proporciona soporte de tipado estático e Intellisense en editores compatibles sin compilar los archivos JS directamente.
-- **`.gitignore`**: Reglas de exclusión de Git para evitar subir módulos pesados (`node_modules`) o binarios al repositorio.
+## Archivos Raíz
 
-## 📂 `src/` (Módulos Core)
-Lógica fragmentada y fuertemente encapsulada mediante **ESM Nativo** (import/export). Esto garantiza dependencias explícitas y habilita el *Tree-Shaking*.
+- **`content.css`**: Hoja de estilos con tokens `--nv-*` y aislamiento visual para `#nvDrawerRoot`, `#nvFloatingPill` y `#nv_toast_container`.
+- **`automation_novaventa.ts`**: Entry point de arranque, inicialización de estado, observador SPA y conexión de callbacks del runner y UI.
+- **`README.md`**: Documentación funcional y técnica del UserScript (`VeritasShield/novaventa`).
+- **`package.json` / `package-lock.json`**: Scripts (`typecheck`, `test`, `build`, `deploy`) y dependencias (`typescript`, `vite`, `vite-plugin-monkey`, `vitest`, `happy-dom`, `@types/tampermonkey`).
+- **`vite.config.js`**: Empaquetado Vite + metadatos Tampermonkey (`@match https://oficinavirtual.novaventa.com/*`, `@connect`).
+- **`tsconfig.json`**: Verificación estática estricta (`strict: true`, `checkJs: true`, `noEmit: true`).
+- **`deploy.sh`**: Pipeline fail-fast local (`typecheck` -> `test` -> bump de versión -> `build` -> commit -> push).
+- **`.gitignore`**: Reglas de exclusión de Git (`node_modules/`, `.history/`, `tmp_snip.txt`).
 
-- **`utils.js`**: Funciones puras compartidas. Parseo seguro de precios es-CO, wrappers asíncronos (`waitForBody`, `randomDelay` / Jitter anti-baneos) y trazabilidad estandarizada (logs con niveles).
-- **`state.js`**: Gestor del estado (SSoT). Implementa persistencia híbrida hacia Tampermonkey (`GM_setValue`) con *graceful degradation* a `localStorage`, garantizando prevención de pérdida de datos.
-- **`ui.js`**: Controlador del DOM Inyectado. Gestiona el panel flotante, eventos de arrastre/minimizado (evitando re-renders innecesarios) y renderiza las vistas.
-- **`capture.js`**: Módulo de Scraping y manipulación del DOM nativo. Implementa selectores resilientes para ubicar botones, inputs de cantidad y metadatos, controlando excepciones de nodos faltantes.
-- **`renderers.js`**: Fábrica de componentes del DOM visuales (Arquitectura separada de la lógica de negocio).
-- **`exporters.js`**: Lógica de conversión y renderización de reportes. Implementa evasión de CORS (`GM_xmlhttpRequest`), manejo avanzado de Canvas y manipulación asíncrona concurrente de Blobs.
+## 📂 `src/` (Módulos Core TypeScript ESM)
 
-## 🛠️ Herramientas y Artefactos
+- **`src/order-runner.ts`**: Máquina de estados de 5 etapas para `https://oficinavirtual.novaventa.com/realizar-pedido` con dependencias inyectables y guarda de concurrencia `activeRunId`.
+- **`src/selectors.ts`**: SSoT de selectores resilientes sin hashes de CSS Modules (`data-testid`, roles ARIA, prefijos semánticos y protección contra steppers invertidos).
+- **`src/dom-actions.ts`**: Sincronización de inputs React (`_valueTracker`), `waitForCondition`, limpieza/ajuste de cantidad, observador SPA y atajo `Alt+R`.
+- **`src/capture.ts`**: Extracción de metadatos desde tarjetas seleccionadas (`State 3`) y opciones typeahead (`State 2`).
+- **`src/image-loader.ts`**: Normalización de URLs `/_next/image?url=...` hacia el CDN 300px de GCS y descarga CORS vía `GM_xmlhttpRequest`.
+- **`src/state.ts`**: Gestor de estado SSoT (`nv_state`) con persistencia híbrida (`GM_setValue` + `localStorage`) y migración segura sin hooks globales invasivos.
+- **`src/ui.ts`**: Fachada principal del **Side Drawer** acoplado y su píldora flotante.
+  - **`src/ui/drawer-layout.ts`**: Geometría del drawer derecho, clamp seguro en pantallas estrechas, arrastre de ancho y limpieza `AbortController`.
+  - **`src/ui/tab-queue.ts`**: Pestaña **Cola** (banner de ruta, textarea e inicio/parada).
+  - **`src/ui/tab-lists.ts`**: Pestañas **Capturados** y **Fallidos** (ordenamiento, resumen, reintentos y disparadores de exportación).
+  - **`src/ui/cooldown.ts`**: Barra fija de progreso/cooldown con botón `Saltar y continuar`.
+- **`src/renderers.ts`**: Fábrica DOM segura (`createElement`/`textContent`) para resúmenes y tarjetas.
+- **`src/exporters.ts`**: Fachada de exportación y respaldo JSON (`exportBackup`).
+  - **`src/exporters/html-reports.ts`**: Reportes HTML (`openPrintableDoc`, `openSubtotalsTable`, `openFailedReport`), escape HTML (`escapeHtml`) y manejo de bloqueadores de popups.
+  - **`src/exporters/canvas-exporter.ts`**: Renderizado PNG en Canvas (`renderCardToPNG`, `openDocsPNG`, `drawLine`, `drawWrap`).
+- **`src/utils.ts`**: Utilidades puras (`parsePrice` es-CO, `toMoney`, `parseEntryLine`, `dedupeProducts`, `reportError`, `log`).
 
-### `scripts/` (Empaquetado)
+## 🛠️ Tipado, Pruebas y Artefactos
 
-- **`deploy.sh`**: Script Bash para pipeline CI/CD local ("Fail-Fast"). Ejecuta tests (`npm run test`), bump de versión, build, y sincroniza commits hacia la rama actual en GitHub.
-
-### `dist/` (Archivos Compilados)
-
-- **`novaventa.user.js`**: Artifact final generado por `vite`. Script ESM minificado, consolidado e inyectado con metadatos de Tampermonkey.
-
-### `types/` (Tipado TypeScript)
-
-- **`nv.d.ts`**: Declaraciones de Tipos Globales. Mejora el autocompletado (IntelliSense) y aplica validaciones estáticas estrictas de TypeScript a archivos JS.
-
-### `tests/` (Pruebas Locales)
-
-- **`utils.test.js`**: Suite de pruebas unitarias automatizadas (Vitest) para validación de lógica pura (ej. parseo de inputs).
-- **`parsePrice.spec.html`**: Test visual para validar que el algoritmo de parseo en `utils.js` procesa correctamente todos los formatos de moneda es-CO.
-
-### Artefactos Locales (No versionables)
-- **`node_modules/`**: Dependencias instaladas por NPM.
-- **`.history/` / `tmp_snip.txt`**: Archivos residuales de los plugins del editor de código (historial local y recortes).
-
----
-
-**Nota Arquitectónica:** 
-El proyecto ha concluido su transición de un script monolítico hacia una arquitectura 100% modular basada en el Principio de Responsabilidad Única (SOLID).
+- **`types/nv.d.ts`**: Declaraciones de tipos globales (`Product`, `UIState`, `DrawerTab`, `AppState`, `AppCallbacks`, `OrderBarState`).
+- **`tests/`**: Suite Vitest (`utils.test.ts`, `image-loader.test.ts`, `selectors.test.ts`, `dom-actions.test.ts`, `order-runner.test.ts`, `drawer-ui.test.ts`, `exporters.test.ts`).
+- **`dist/novaventa.user.js`**: UserScript compilado para Tampermonkey.

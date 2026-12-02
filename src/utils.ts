@@ -183,44 +183,6 @@ export const delay = (ms: number): Promise<void> => new Promise(resolve => setTi
  */
 export const randomDelay = (minMs: number, maxMs: number): Promise<void> => delay(Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs);
 
-/**
- * Dibuja texto y retorna ancho
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} txt
- * @param {number} x
- * @param {number} y
- * @returns {number}
- */
-export function drawLine(ctx: CanvasRenderingContext2D, txt: string, x: number, y: number): number { ctx.fillText(txt, x, y); return ctx.measureText(txt).width; }
-
-/**
- * Pinta texto con salto de línea automático
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} text
- * @param {number} x
- * @param {number} y
- * @param {number} maxWidth
- * @param {number} lineHeight
- * @returns {{ endY: number, maxWidthUsed: number }}
- */
-export function drawWrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number): { endY: number, maxWidthUsed: number } {
-  const words = String(text).split(/\s+/); let line = '', yy = y, maxUsed = 0;
-  for (let n=0; n<words.length; n++) {
-    const test = line + words[n] + ' ';
-    if (ctx.measureText(test).width > maxWidth && n>0) {
-      ctx.fillText(line, x, yy);
-      maxUsed = Math.max(maxUsed, ctx.measureText(line).width);
-      line = words[n] + ' ';
-      yy += lineHeight;
-    } else {
-      line = test;
-    }
-  }
-  ctx.fillText(line, x, yy);
-  maxUsed = Math.max(maxUsed, ctx.measureText(line).width);
-  return { endY: yy, maxWidthUsed: maxUsed };
-}
-
 interface ReportErrorOpts {
   ctx?: unknown;
   ui?: boolean;
@@ -245,15 +207,10 @@ export function reportError(message: string, { ctx = null, ui = true, level = 'e
     if (!host) {
       host = document.createElement('div');
       host.id = 'nv_toast_container';
-      host.style.position = 'fixed';
-      host.style.top = '10px';
-      host.style.right = '10px';
-      host.style.zIndex = '2147483647';
       (document.body || document.documentElement).appendChild(host);
     }
     const toast = document.createElement('div');
     toast.className = 'nv-toast';
-    toast.style.marginBottom = '8px'; // Asegura separación limpia en múltiples errores
     toast.textContent = String(message || 'Error');
     host.appendChild(toast);
     setTimeout(() => { try { toast.remove(); } catch(e) { console.debug(`${LOGP} failed to remove toast`, e); } }, Math.max(1000, timeoutMs|0));

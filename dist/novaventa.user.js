@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         Automatización de Pedidos Novaventa — Full Plus (TM)
 // @namespace    http://tampermonkey.net/
-// @version      3.1.6
+// @version      3.1.7
 // @author
 // @description  Vista para Docs (HTML/PNG recortado), UI flotante, captura ampliada, totales es-CO y atajos.
 // @license      ISC
-// @homepage     https://github.com/bemaisama/novaventa#readme
-// @homepageURL  https://github.com/bemaisama/novaventa#readme
-// @source       https://github.com/bemaisama/novaventa.git
-// @supportURL   https://github.com/bemaisama/novaventa/issues
+// @homepage     https://github.com/VeritasShield/novaventa#readme
+// @homepageURL  https://github.com/VeritasShield/novaventa#readme
+// @source       https://github.com/VeritasShield/novaventa.git
+// @supportURL   https://github.com/VeritasShield/novaventa/issues
 // @match        https://oficinavirtual.novaventa.com/*
 // @connect      storage.googleapis.com
 // @connect      oficinavirtual.novaventa.com
@@ -19,11 +19,121 @@
 // @grant        GM_xmlhttpRequest
 // ==/UserScript==
 
-(r=>{if(typeof GM_addStyle=="function"){GM_addStyle(r);return}const o=document.createElement("style");o.textContent=r,document.head.append(o)})(" :root{--nv-primary: #4CAF50;--nv-primary-hover: #45a049;--nv-bg: #f1f1f1;--nv-panel-bg: #fff;--nv-text: #333;--nv-subtext: #555;--nv-border: #ccc;--nv-card-border: #e0e0e0;--nv-thumb-border: #ddd;--nv-shadow: rgba(0,0,0,.3)}#productsInputContainer{position:fixed;top:100px;left:100px;width:380px;min-width:300px;min-height:220px;background-color:var(--nv-bg);padding:0;box-shadow:0 0 15px var(--nv-shadow);z-index:2147483647;border-radius:10px;font-family:Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column}#productsInputContainer .titleBar{background-color:var(--nv-primary);color:#fff;cursor:move;padding:10px;display:flex;justify-content:space-between;align-items:center}#productsInputContainer .titleBar .title{font-size:16px;font-weight:700}#productsInputContainer .titleBar .buttons{display:flex;gap:5px}#productsInputContainer .titleBar button{background:none;border:none;color:#fff;font-size:18px;cursor:pointer}#productsInputContainer .content{display:flex;flex:1;overflow:hidden}#productsInputContainer .innerContainer{padding:15px;flex:1;overflow:auto}#productsInputContainer textarea{width:100%;border:1px solid var(--nv-border);border-radius:5px;padding:8px;resize:vertical;font-size:14px;box-sizing:border-box}#productsInputContainer button.actionButton{background-color:var(--nv-primary);color:#fff;border:none;padding:10px;margin-top:10px;width:100%;border-radius:5px;cursor:pointer;font-size:14px}#productsInputContainer button.actionButton:hover{background-color:var(--nv-primary-hover)}#productsInputContainer .productsContainer{margin-top:15px;border-top:1px solid var(--nv-border);padding-top:10px}#productsInputContainer .productsContainer h3{margin:0 0 10px;font-size:16px;color:var(--nv-text)}#productsInputContainer .productsContainer .productItem{margin-bottom:10px;border-bottom:1px solid var(--nv-card-border);padding-bottom:8px;display:grid;grid-template-columns:56px 1fr;gap:8px;align-items:start}#productsInputContainer .thumb{width:56px;height:56px;border-radius:6px;object-fit:cover;background:#fff;border:1px solid var(--nv-thumb-border)}#productsInputContainer .productsContainer .productItem p{margin:2px 0;font-size:13px;color:var(--nv-subtext)}#productsInputContainer .summary{margin:8px 0;font-size:13px}#minimizedBar{position:fixed;bottom:10px;left:10px;background-color:var(--nv-primary);color:#fff;padding:10px;box-shadow:0 0 10px #0003;z-index:2147483647;cursor:pointer;border-radius:5px;font-family:Arial,sans-serif}#capturedProductsPanel{width:320px;min-width:220px;background-color:var(--nv-panel-bg);border-left:1px solid var(--nv-border);padding:15px;display:flex;flex-direction:column}#capturedProductsContainer{flex:1;overflow-y:auto}#resizeHandle{width:15px;height:15px;background:transparent;position:absolute;bottom:0;right:0;cursor:se-resize}#nvCooldown{margin-top:10px;padding:8px 10px;border:1px dashed var(--nv-border);background:#fafafa;color:var(--nv-text);border-radius:6px;font-size:12px}.nv-toast{background:#fee;color:#900;border:1px solid #f5b5b5;padding:8px 10px;border-radius:6px;margin-top:8px;box-shadow:0 2px 8px #0000001f;max-width:320px;font-size:13px} ");
+(r=>{if(typeof GM_addStyle=="function"){GM_addStyle(r);return}const n=document.createElement("style");n.textContent=r,document.head.append(n)})(" :root{--nv-primary: #2e7d32;--nv-primary-hover: #256628;--nv-danger: #c62828;--nv-danger-hover: #a61c1c;--nv-secondary: #edf2f7;--nv-secondary-hover: #e2e8f0;--nv-warning-bg: #fff8e1;--nv-warning-border: #ffe082;--nv-toast-bg: #fee2e2;--nv-toast-text: #991b1b;--nv-toast-border: #fca5a5;--nv-bg: #f4f6f8;--nv-surface: #ffffff;--nv-surface-muted: #f8f9fa;--nv-text: #1f2937;--nv-text-muted: #5f6b7a;--nv-border: #d0d7de;--nv-card-border: #e5e7eb;--nv-shadow: rgba(15, 23, 42, .22);--nv-radius-sm: 6px;--nv-radius-md: 10px;--nv-z-index: 2147483647}#nvDrawerRoot,#nvDrawerRoot *,#nvFloatingPill,#nvFloatingPill *,#nv_toast_container,#nv_toast_container *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;line-height:1.35}.nv-hidden{display:none!important}#nvDrawerRoot{position:fixed;top:0;right:0;height:100vh;height:100dvh;display:flex;flex-direction:row;z-index:var(--nv-z-index);background:var(--nv-bg);color:var(--nv-text);border-left:1px solid var(--nv-border);box-shadow:-4px 0 20px var(--nv-shadow)}.nv-resize-handle{width:6px;flex:0 0 6px;cursor:col-resize;background:transparent;transition:background-color .15s ease}.nv-resize-handle:hover,.nv-resize-handle--active{background:var(--nv-primary)}.nv-drawer-shell{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--nv-surface)}.nv-drawer-header{position:sticky;top:0;z-index:2;flex-shrink:0;background:var(--nv-primary);color:var(--nv-surface);padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}.nv-drawer-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nv-header-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}.nv-header-btn{background:#ffffff29;border:1px solid rgba(255,255,255,.28);color:var(--nv-surface);border-radius:var(--nv-radius-sm);padding:4px 7px;font-size:12px;font-weight:600;cursor:pointer}.nv-header-btn:hover{background:#ffffff47}.nv-tab-bar{display:flex;flex-shrink:0;background:var(--nv-surface-muted);border-bottom:1px solid var(--nv-border)}.nv-tab-btn{flex:1;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--nv-text-muted);padding:9px 6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}.nv-tab-btn:hover{color:var(--nv-text);background:var(--nv-secondary)}.nv-tab-btn--active{color:var(--nv-primary);border-bottom-color:var(--nv-primary);background:var(--nv-surface)}.nv-cooldown{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:12px;color:var(--nv-text);background:var(--nv-warning-bg);border-bottom:1px solid var(--nv-warning-border)}.nv-cooldown-info{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.nv-cooldown-timer{color:var(--nv-text-muted);font-weight:600}.nv-tab-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;background:var(--nv-surface)}.nv-tab-panel{display:flex;flex-direction:column;gap:10px}.nv-label{display:block;font-size:12px;font-weight:700;color:var(--nv-text)}.nv-textarea{width:100%;min-height:160px;padding:8px 10px;border:1px solid var(--nv-border);border-radius:var(--nv-radius-sm);background:var(--nv-surface);color:var(--nv-text);font-size:13px;resize:vertical}.nv-action-row{display:flex;gap:8px}.nv-btn{border:1px solid transparent;border-radius:var(--nv-radius-sm);padding:8px 10px;font-size:13px;font-weight:600;cursor:pointer;text-align:center}.nv-btn--full{width:100%}.nv-btn--sm{padding:5px 8px;font-size:12px}.nv-btn--primary{background:var(--nv-primary);color:var(--nv-surface)}.nv-btn--primary:hover{background:var(--nv-primary-hover)}.nv-btn--danger{background:var(--nv-danger);color:var(--nv-surface)}.nv-btn--danger:hover{background:var(--nv-danger-hover)}.nv-btn--secondary{background:var(--nv-secondary);color:var(--nv-text);border-color:var(--nv-border)}.nv-btn--secondary:hover{background:var(--nv-secondary-hover)}.nv-route-banner{padding:8px 10px;border-radius:var(--nv-radius-sm);border:1px solid var(--nv-warning-border);background:var(--nv-warning-bg);color:var(--nv-text);font-size:12px}.nv-list-controls{display:flex;flex-wrap:wrap;gap:6px}.nv-select{flex:1 1 130px;padding:6px 8px;border:1px solid var(--nv-border);border-radius:var(--nv-radius-sm);background:var(--nv-surface);color:var(--nv-text);font-size:12px}.nv-summary{padding:8px 10px;border-radius:var(--nv-radius-sm);background:var(--nv-surface-muted);border:1px solid var(--nv-card-border);font-size:12px;color:var(--nv-text)}.nv-empty-state{margin:8px 0;font-size:13px;color:var(--nv-text-muted)}.nv-badge-failed{color:var(--nv-danger);font-weight:600}.productItem{padding:8px 0;border-bottom:1px solid var(--nv-card-border);display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:start}.thumb{width:52px;height:52px;border-radius:var(--nv-radius-sm);object-fit:cover;background:var(--nv-surface);border:1px solid var(--nv-border)}.productItem p{margin:2px 0;font-size:12px;color:var(--nv-text-muted)}.productItem strong{color:var(--nv-text)}#nvFloatingPill{position:fixed;bottom:16px;right:16px;z-index:var(--nv-z-index);display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:none;border-radius:999px;background:var(--nv-primary);color:var(--nv-surface);font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px var(--nv-shadow)}#nvFloatingPill:hover{background:var(--nv-primary-hover)}#nv_toast_container{position:fixed;top:12px;right:12px;z-index:var(--nv-z-index);display:flex;flex-direction:column;gap:8px;pointer-events:none}.nv-toast{background:var(--nv-toast-bg);color:var(--nv-toast-text);border:1px solid var(--nv-toast-border);padding:8px 12px;border-radius:var(--nv-radius-sm);box-shadow:0 2px 10px var(--nv-shadow);max-width:320px;font-size:13px;pointer-events:auto} ");
 
 (function () {
   'use strict';
 
+  function normalizeCode(code) {
+    return String(code || "").trim().toUpperCase();
+  }
+  function extractClCode(text) {
+    const match = String(text || "").match(/CL:\s*([A-Z0-9_-]+)/i);
+    return match ? normalizeCode(match[1]) : "";
+  }
+  function isOrderEntryPage(loc = window.location) {
+    return loc.hostname === "oficinavirtual.novaventa.com" && loc.pathname.startsWith("/realizar-pedido");
+  }
+  function getOrderBarRoot(doc = document) {
+    return doc.querySelector('[class*="producto-pedido-container-pagina_producto-pedido-container-pagina"]') || doc.querySelector('[class*="producto-pedido-container-pagina_"]');
+  }
+  function getSearchInput(root) {
+    return root.querySelector('input[data-testid="buscador-input"]');
+  }
+  function getTypeaheadList(root) {
+    return root.querySelector('ul[class*="buscador-typeahead_typeahead"]');
+  }
+  function getTypeaheadOptions(root) {
+    return Array.from(root.querySelectorAll('li[role="option"]'));
+  }
+  function hasNoResults(root) {
+    return root.querySelector('[class*="buscador-input_no-results-found"]') !== null;
+  }
+  function getOptionButton(optionEl) {
+    return optionEl.querySelector('button[data-testid="btn-buscador-option"]');
+  }
+  function getOptionClCode(optionEl) {
+    const clNode = optionEl.querySelector('[class*="buscador-option_option__content_item__cl"]');
+    return extractClCode(clNode == null ? void 0 : clNode.textContent);
+  }
+  function findTypeaheadOptionByCode(root, requestedCode) {
+    const target = normalizeCode(requestedCode);
+    if (!target) return null;
+    for (const option of getTypeaheadOptions(root)) {
+      if (getOptionClCode(option) === target) {
+        return option;
+      }
+    }
+    return null;
+  }
+  function isTypeaheadOptionOutOfStock(optionEl) {
+    const badge = optionEl.querySelector('[class*="etiqueta-agotado_agotado"]');
+    if (badge) {
+      const className = badge.className || "";
+      const hasHideClass = /etiqueta-agotado_agotado__hide/i.test(className) || /\bhide\b/i.test(className);
+      const hasBadgeText = (badge.textContent || "").trim().length > 0;
+      if (!hasHideClass || hasBadgeText) return true;
+    }
+    const btn = getOptionButton(optionEl);
+    if (btn && (btn.disabled || btn.getAttribute("aria-disabled") === "true")) {
+      return true;
+    }
+    return optionEl.getAttribute("aria-disabled") === "true";
+  }
+  function getSelectedProductCard(root) {
+    return root.querySelector(
+      '[class*="producto-seleccionado_selection-container"]:not([class*="__item"])'
+    );
+  }
+  function getSelectedProductCl(root) {
+    const card = getSelectedProductCard(root);
+    if (!card) return "";
+    const clNode = card.querySelector('[class*="selection-container__item__data__cl"]');
+    return extractClCode(clNode == null ? void 0 : clNode.textContent);
+  }
+  function getClearSelectionButton(root) {
+    const card = getSelectedProductCard(root);
+    if (!card) return null;
+    return card.querySelector('button[class*="img-eliminar"]') || Array.from(card.querySelectorAll("button")).find(
+      (btn) => btn.querySelector(".fa-trash-can") !== null
+    ) || null;
+  }
+  function getQtyInput(root) {
+    return root.querySelector('input[data-testid="numeric-up-down-input"]');
+  }
+  function getQtyStepperContainer(root) {
+    var _a;
+    return root.querySelector(
+      '[class*="numeric-up-down_numeric-up-down"]:not([class*="__control"]):not([class*="__value"])'
+    ) || (((_a = getQtyInput(root)) == null ? void 0 : _a.parentElement) ?? null);
+  }
+  function getQtyIncrementButton(root) {
+    const stepper = getQtyStepperContainer(root);
+    if (!stepper) return null;
+    return Array.from(stepper.querySelectorAll("button")).find(
+      (btn) => btn.querySelector(".fa-plus") !== null
+    ) || null;
+  }
+  function getAddProductButton(root) {
+    const primary = root.querySelector(
+      'button[class*="cantidad-selector_agregar-producto"]'
+    );
+    if (primary) return primary;
+    const container = root.querySelector('[class*="container-cantidad-selector"]');
+    if (!container) return null;
+    return Array.from(container.querySelectorAll("button")).find((btn) => {
+      if (btn.closest('[class*="numeric-up-down"]')) return false;
+      return (btn.textContent || "").trim().toLowerCase().includes("agregar");
+    }) || null;
+  }
+  function getOrderBarState(root) {
+    if (getSelectedProductCard(root)) return "selected";
+    if (getTypeaheadList(root) || getTypeaheadOptions(root).length > 0 || hasNoResults(root)) {
+      return "typeahead";
+    }
+    if (getSearchInput(root)) return "empty";
+    return "unknown";
+  }
   const LOGP$1 = "[NV TM]";
   function waitForBody(maxMs = 1e4) {
     return new Promise((resolve, reject) => {
@@ -147,28 +257,6 @@
   }
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const randomDelay = (minMs, maxMs) => delay(Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs);
-  function drawLine(ctx, txt, x, y) {
-    ctx.fillText(txt, x, y);
-    return ctx.measureText(txt).width;
-  }
-  function drawWrap(ctx, text, x, y, maxWidth, lineHeight) {
-    const words = String(text).split(/\s+/);
-    let line = "", yy = y, maxUsed = 0;
-    for (let n = 0; n < words.length; n++) {
-      const test = line + words[n] + " ";
-      if (ctx.measureText(test).width > maxWidth && n > 0) {
-        ctx.fillText(line, x, yy);
-        maxUsed = Math.max(maxUsed, ctx.measureText(line).width);
-        line = words[n] + " ";
-        yy += lineHeight;
-      } else {
-        line = test;
-      }
-    }
-    ctx.fillText(line, x, yy);
-    maxUsed = Math.max(maxUsed, ctx.measureText(line).width);
-    return { endY: yy, maxWidthUsed: maxUsed };
-  }
   function reportError(message, { ctx = null, ui = true, level = "error", timeoutMs = 5e3 } = {}) {
     try {
       const prefix = LOGP$1 + " ";
@@ -184,15 +272,10 @@
       if (!host) {
         host = document.createElement("div");
         host.id = "nv_toast_container";
-        host.style.position = "fixed";
-        host.style.top = "10px";
-        host.style.right = "10px";
-        host.style.zIndex = "2147483647";
         (document.body || document.documentElement).appendChild(host);
       }
       const toast = document.createElement("div");
       toast.className = "nv-toast";
-      toast.style.marginBottom = "8px";
       toast.textContent = String(message || "Error");
       host.appendChild(toast);
       setTimeout(() => {
@@ -251,6 +334,153 @@
     } catch (e) {
       console.error("Critical failure in logger", e);
     }
+  }
+  function setReactInputValue(input, value) {
+    var _a;
+    input.focus();
+    const nativeSetter = (_a = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      "value"
+    )) == null ? void 0 : _a.set;
+    nativeSetter == null ? void 0 : nativeSetter.call(input, value);
+    const tracked = input;
+    if (tracked._valueTracker) {
+      tracked._valueTracker.setValue(value === "" ? "__nv_reset__" : "");
+    }
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  async function waitForCondition(predicate, { timeoutMs, intervalMs = 200, shouldAbort, delayFn = delay }) {
+    const deadline = Date.now() + Math.max(0, timeoutMs);
+    while (true) {
+      if (shouldAbort == null ? void 0 : shouldAbort()) return null;
+      const result = predicate();
+      if (result) return result;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return null;
+      await delayFn(Math.min(intervalMs, remaining));
+    }
+  }
+  async function clearSelectedProduct(root, opts = {}) {
+    if (!getSelectedProductCard(root) && getSearchInput(root)) {
+      return true;
+    }
+    const clearBtn = getClearSelectionButton(root);
+    if (!clearBtn) return false;
+    clearBtn.click();
+    const cleared = await waitForCondition(
+      () => !getSelectedProductCard(root) && Boolean(getSearchInput(root)),
+      {
+        timeoutMs: opts.timeoutMs ?? 4e3,
+        intervalMs: 150,
+        shouldAbort: opts.shouldAbort,
+        delayFn: opts.delayFn
+      }
+    );
+    return Boolean(cleared);
+  }
+  async function clearSearchInput(root, delayFn = delay) {
+    const input = getSearchInput(root);
+    if (!input || input.value === "") return;
+    setReactInputValue(input, "");
+    await delayFn(150);
+  }
+  function readQtyValue(qtyInput, fallback = 1) {
+    const parsed = parseInt((qtyInput == null ? void 0 : qtyInput.value) || "", 10);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+  }
+  async function adjustQuantity(root, targetQty, shouldAbort, timing = {}) {
+    const randDelay = timing.randomDelayFn ?? randomDelay;
+    const desired = Math.max(1, Math.min(999, Math.floor(targetQty) || 1));
+    const qtyInput = getQtyInput(root);
+    if (desired <= 1) {
+      return readQtyValue(qtyInput, 1);
+    }
+    const plusBtn = getQtyIncrementButton(root);
+    if (plusBtn && !plusBtn.disabled) {
+      let steps = 0;
+      const maxSteps = desired + 2;
+      while (readQtyValue(qtyInput, 1) < desired && !plusBtn.disabled && steps < maxSteps) {
+        if (shouldAbort == null ? void 0 : shouldAbort()) break;
+        plusBtn.click();
+        steps++;
+        await randDelay(150, 250);
+      }
+      await randDelay(250, 450);
+    }
+    const afterClickQty = readQtyValue(qtyInput, 1);
+    if (afterClickQty !== desired && qtyInput && !qtyInput.disabled && !(shouldAbort == null ? void 0 : shouldAbort())) {
+      setReactInputValue(qtyInput, String(desired));
+      qtyInput.blur();
+      await randDelay(300, 500);
+    }
+    return readQtyValue(qtyInput, desired);
+  }
+  let shortcutController = null;
+  function installUiObserver(onReinject) {
+    var _a;
+    const target = document.body;
+    if (!target) return;
+    try {
+      window.__nvUiObserverPaused = false;
+    } catch (e) {
+      log("debug", "Error resetting observer pause flag", e);
+    }
+    try {
+      (_a = window.__nvUiObserver) == null ? void 0 : _a.disconnect();
+    } catch (e) {
+      log("debug", "Error disconnecting observer", e);
+    }
+    const mo = new MutationObserver(() => {
+      if (window.__nvUiObserverPaused || window.__nvUiObserverTimer) return;
+      window.__nvUiObserverTimer = window.setTimeout(() => {
+        try {
+          window.__nvUiObserverTimer = null;
+        } catch (e) {
+          log("debug", "Error clearing observer timer", e);
+        }
+        if (!document.getElementById("nvDrawerRoot") || !document.getElementById("nvFloatingPill")) {
+          log("debug", "Drawer/Pill no encontrado tras render SPA, reinsertando...");
+          try {
+            window.__nvUiObserverPaused = true;
+            onReinject();
+          } finally {
+            setTimeout(() => {
+              try {
+                window.__nvUiObserverPaused = false;
+              } catch (e) {
+                log("debug", "Error unpausing observer", e);
+              }
+            }, 0);
+          }
+        }
+      }, 250);
+    });
+    try {
+      window.__nvUiObserver = mo;
+      window.__nvUiObserverTarget = target;
+      window.__nvUiObserverOpts = { childList: true, subtree: true };
+    } catch (e) {
+      log("debug", "Error exposing observer to global", e);
+    }
+    mo.observe(target, { childList: true, subtree: true });
+  }
+  function registerKeyboardShortcuts(onResetUi) {
+    if (shortcutController) {
+      shortcutController.abort();
+    }
+    shortcutController = new AbortController();
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.altKey && e.code === "KeyR") {
+          e.preventDefault();
+          onResetUi();
+        }
+      },
+      { signal: shortcutController.signal }
+    );
+    return shortcutController;
   }
   const DEFAULT_BASE_URL = "https://oficinavirtual.novaventa.com/realizar-pedido";
   const _jpegCache = /* @__PURE__ */ new Map();
@@ -416,116 +646,6 @@
     _jpegCache.set(key, promise);
     return await promise;
   }
-  function normalizeCode(code) {
-    return String(code || "").trim().toUpperCase();
-  }
-  function extractClCode(text) {
-    const match = String(text || "").match(/CL:\s*([A-Z0-9_-]+)/i);
-    return match ? normalizeCode(match[1]) : "";
-  }
-  function isOrderEntryPage(loc = window.location) {
-    return loc.hostname === "oficinavirtual.novaventa.com" && loc.pathname.startsWith("/realizar-pedido");
-  }
-  function getOrderBarRoot(doc = document) {
-    return doc.querySelector('[class*="producto-pedido-container-pagina_producto-pedido-container-pagina"]') || doc.querySelector('[class*="producto-pedido-container-pagina_"]');
-  }
-  function getSearchInput(root) {
-    return root.querySelector('input[data-testid="buscador-input"]');
-  }
-  function getTypeaheadList(root) {
-    return root.querySelector('ul[class*="buscador-typeahead_typeahead"]');
-  }
-  function getTypeaheadOptions(root) {
-    return Array.from(root.querySelectorAll('li[role="option"]'));
-  }
-  function hasNoResults(root) {
-    return root.querySelector('[class*="buscador-input_no-results-found"]') !== null;
-  }
-  function getOptionButton(optionEl) {
-    return optionEl.querySelector('button[data-testid="btn-buscador-option"]');
-  }
-  function getOptionClCode(optionEl) {
-    const clNode = optionEl.querySelector('[class*="buscador-option_option__content_item__cl"]');
-    return extractClCode(clNode == null ? void 0 : clNode.textContent);
-  }
-  function findTypeaheadOptionByCode(root, requestedCode) {
-    const target = normalizeCode(requestedCode);
-    if (!target) return null;
-    for (const option of getTypeaheadOptions(root)) {
-      if (getOptionClCode(option) === target) {
-        return option;
-      }
-    }
-    return null;
-  }
-  function isTypeaheadOptionOutOfStock(optionEl) {
-    const badge = optionEl.querySelector('[class*="etiqueta-agotado_agotado"]');
-    if (badge) {
-      const className = badge.className || "";
-      const hasHideClass = /etiqueta-agotado_agotado__hide/i.test(className) || /\bhide\b/i.test(className);
-      const hasBadgeText = (badge.textContent || "").trim().length > 0;
-      if (!hasHideClass || hasBadgeText) return true;
-    }
-    const btn = getOptionButton(optionEl);
-    if (btn && (btn.disabled || btn.getAttribute("aria-disabled") === "true")) {
-      return true;
-    }
-    return optionEl.getAttribute("aria-disabled") === "true";
-  }
-  function getSelectedProductCard(root) {
-    return root.querySelector(
-      '[class*="producto-seleccionado_selection-container"]:not([class*="__item"])'
-    );
-  }
-  function getSelectedProductCl(root) {
-    const card = getSelectedProductCard(root);
-    if (!card) return "";
-    const clNode = card.querySelector('[class*="selection-container__item__data__cl"]');
-    return extractClCode(clNode == null ? void 0 : clNode.textContent);
-  }
-  function getClearSelectionButton(root) {
-    const card = getSelectedProductCard(root);
-    if (!card) return null;
-    return card.querySelector('button[class*="img-eliminar"]') || Array.from(card.querySelectorAll("button")).find(
-      (btn) => btn.querySelector(".fa-trash-can") !== null
-    ) || null;
-  }
-  function getQtyInput(root) {
-    return root.querySelector('input[data-testid="numeric-up-down-input"]');
-  }
-  function getQtyStepperContainer(root) {
-    var _a;
-    return root.querySelector(
-      '[class*="numeric-up-down_numeric-up-down"]:not([class*="__control"]):not([class*="__value"])'
-    ) || (((_a = getQtyInput(root)) == null ? void 0 : _a.parentElement) ?? null);
-  }
-  function getQtyIncrementButton(root) {
-    const stepper = getQtyStepperContainer(root);
-    if (!stepper) return null;
-    return Array.from(stepper.querySelectorAll("button")).find(
-      (btn) => btn.querySelector(".fa-plus") !== null
-    ) || null;
-  }
-  function getAddProductButton(root) {
-    const primary = root.querySelector(
-      'button[class*="cantidad-selector_agregar-producto"]'
-    );
-    if (primary) return primary;
-    const container = root.querySelector('[class*="container-cantidad-selector"]');
-    if (!container) return null;
-    return Array.from(container.querySelectorAll("button")).find((btn) => {
-      if (btn.closest('[class*="numeric-up-down"]')) return false;
-      return (btn.textContent || "").trim().toLowerCase().includes("agregar");
-    }) || null;
-  }
-  function getOrderBarState(root) {
-    if (getSelectedProductCard(root)) return "selected";
-    if (getTypeaheadList(root) || getTypeaheadOptions(root).length > 0 || hasNoResults(root)) {
-      return "typeahead";
-    }
-    if (getSearchInput(root)) return "empty";
-    return "unknown";
-  }
   const VERSION = 1;
   const KEY = "nv_state";
   const LEGACY_KEYS = [
@@ -637,22 +757,38 @@
       return fallback;
     }
   }
+  const DEFAULT_DRAWER_WIDTH$1 = 370;
+  function normalizeDrawerTab(tab) {
+    return tab === "captured" || tab === "failed" || tab === "queue" ? tab : "queue";
+  }
+  function normalizeDrawerWidth(width) {
+    return typeof width === "number" && Number.isFinite(width) && width > 0 ? Math.round(width) : DEFAULT_DRAWER_WIDTH$1;
+  }
+  function createDefaultUIState() {
+    return {
+      isCollapsed: false,
+      drawerWidth: DEFAULT_DRAWER_WIDTH$1,
+      activeTab: "queue"
+    };
+  }
   function legacyToState() {
     const productsStr = readLegacyString("products", "");
     const products = productsStr.split("\n").map((s) => s.trim()).filter(Boolean);
     const capturedProducts = readLegacyJSON("capturedProducts", []) || [];
     const failedText = readLegacyString("failedProducts", "");
     const failedData = readLegacyJSON("failedProductsData", []) || [];
-    const isMinimized = readLegacyBool("isMinimized", false);
-    const isPinned = readLegacyBool("isPinned", false);
-    const windowPosition = readLegacyJSON("windowPosition", null);
+    const isCollapsed = readLegacyBool("isMinimized", false);
     const isAddingProducts = readLegacyBool("isAddingProducts", false);
     const currentPerson = readLegacyString("currentPerson", "");
     const currentQtyFromLine = readLegacyString("currentQtyFromLine", "1");
     const currentCodeFromLine = readLegacyString("currentCodeFromLine", "");
     return {
       version: VERSION,
-      ui: { isMinimized, isPinned, windowPosition },
+      ui: {
+        isCollapsed,
+        drawerWidth: DEFAULT_DRAWER_WIDTH$1,
+        activeTab: "queue"
+      },
       flags: { isAddingProducts },
       queue: { products },
       capturedProducts,
@@ -664,10 +800,10 @@
       }
     };
   }
-  function createEmptyState() {
+  function createEmptyState$1() {
     return {
       version: VERSION,
-      ui: { isMinimized: false, isPinned: false, windowPosition: null },
+      ui: createDefaultUIState(),
       flags: { isAddingProducts: false },
       queue: { products: [] },
       capturedProducts: [],
@@ -676,31 +812,32 @@
     };
   }
   function migrate(raw) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+    var _a, _b, _c, _d, _e, _f, _g;
     if (!raw || typeof raw !== "object") return legacyToState();
     const data = raw;
+    const uiRaw = data.ui;
     return {
       version: VERSION,
       ui: {
-        isMinimized: Boolean((_a = data.ui) == null ? void 0 : _a.isMinimized),
-        isPinned: Boolean((_b = data.ui) == null ? void 0 : _b.isPinned),
-        windowPosition: ((_c = data.ui) == null ? void 0 : _c.windowPosition) ?? null
+        isCollapsed: Boolean((uiRaw == null ? void 0 : uiRaw.isCollapsed) ?? (uiRaw == null ? void 0 : uiRaw.isMinimized) ?? false),
+        drawerWidth: normalizeDrawerWidth(uiRaw == null ? void 0 : uiRaw.drawerWidth),
+        activeTab: normalizeDrawerTab(uiRaw == null ? void 0 : uiRaw.activeTab)
       },
       flags: {
-        isAddingProducts: Boolean((_d = data.flags) == null ? void 0 : _d.isAddingProducts)
+        isAddingProducts: Boolean((_a = data.flags) == null ? void 0 : _a.isAddingProducts)
       },
       queue: {
-        products: Array.isArray((_e = data.queue) == null ? void 0 : _e.products) ? data.queue.products.slice() : []
+        products: Array.isArray((_b = data.queue) == null ? void 0 : _b.products) ? data.queue.products.slice() : []
       },
       capturedProducts: Array.isArray(data.capturedProducts) ? data.capturedProducts.slice() : [],
       failed: {
-        text: typeof ((_f = data.failed) == null ? void 0 : _f.text) === "string" ? data.failed.text : "",
-        data: Array.isArray((_g = data.failed) == null ? void 0 : _g.data) ? data.failed.data.slice() : []
+        text: typeof ((_c = data.failed) == null ? void 0 : _c.text) === "string" ? data.failed.text : "",
+        data: Array.isArray((_d = data.failed) == null ? void 0 : _d.data) ? data.failed.data.slice() : []
       },
       currentEntry: {
-        person: String(((_h = data.currentEntry) == null ? void 0 : _h.person) || ""),
-        qtyFromLine: String(((_i = data.currentEntry) == null ? void 0 : _i.qtyFromLine) || "1"),
-        codeFromLine: String(((_j = data.currentEntry) == null ? void 0 : _j.codeFromLine) || "")
+        person: String(((_e = data.currentEntry) == null ? void 0 : _e.person) || ""),
+        qtyFromLine: String(((_f = data.currentEntry) == null ? void 0 : _f.qtyFromLine) || "1"),
+        codeFromLine: String(((_g = data.currentEntry) == null ? void 0 : _g.codeFromLine) || "")
       }
     };
   }
@@ -730,34 +867,34 @@
     return currentState || null;
   }
   function getUI() {
-    return (currentState == null ? void 0 : currentState.ui) || { isMinimized: false, isPinned: false, windowPosition: null };
+    return (currentState == null ? void 0 : currentState.ui) || createDefaultUIState();
   }
   function setUI(part) {
-    const st = currentState || createEmptyState();
+    const st = currentState || createEmptyState$1();
     st.ui = Object.assign({}, st.ui, part);
     currentState = st;
     saveAggregate(st);
   }
   function setFlags(part) {
-    const st = currentState || createEmptyState();
+    const st = currentState || createEmptyState$1();
     st.flags = Object.assign({}, st.flags, part);
     currentState = st;
     saveAggregate(st);
   }
   function setQueue(products) {
-    const st = currentState || createEmptyState();
+    const st = currentState || createEmptyState$1();
     st.queue = { products: Array.isArray(products) ? products.slice() : [] };
     currentState = st;
     saveAggregate(st);
   }
   function setCaptured(list) {
-    const st = currentState || createEmptyState();
+    const st = currentState || createEmptyState$1();
     st.capturedProducts = Array.isArray(list) ? list.slice() : [];
     currentState = st;
     saveAggregate(st);
   }
   function setFailed(text, data) {
-    const st = currentState || createEmptyState();
+    const st = currentState || createEmptyState$1();
     st.failed = {
       text: String(text || ""),
       data: Array.isArray(data) ? data.slice() : []
@@ -766,7 +903,7 @@
     saveAggregate(st);
   }
   function setCurrentEntry(part) {
-    const st = currentState || createEmptyState();
+    const st = currentState || createEmptyState$1();
     st.currentEntry = Object.assign({}, st.currentEntry, part);
     currentState = st;
     saveAggregate(st);
@@ -783,9 +920,399 @@
         }
       });
     }
-    const st = createEmptyState();
+    const st = createEmptyState$1();
     currentState = st;
     saveAggregate(st);
+  }
+  const HTML_ESCAPE_MAP = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  };
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch] || ch);
+  }
+  function openHtmlBlobTab(html) {
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, "_blank", "noopener,noreferrer");
+    if (!win) {
+      URL.revokeObjectURL(url);
+      reportError(
+        "El navegador bloqueó la ventana emergente del reporte. Permite ventanas emergentes para este sitio e intenta de nuevo.",
+        { ui: true, level: "warn", timeoutMs: 7e3 }
+      );
+      return null;
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 6e4);
+    return win;
+  }
+  function buildCopyScript(buttonId, targetId, successMsg, fallbackMsg) {
+    return `<script>(function(){var btn=document.getElementById(${JSON.stringify(buttonId)});if(!btn)return;btn.addEventListener('click',function(){try{var sel=window.getSelection();var range=document.createRange();range.selectNodeContents(document.getElementById(${JSON.stringify(targetId)}));sel.removeAllRanges();sel.addRange(range);var ok=document.execCommand('copy');if(!ok)throw new Error('copy failed');alert(${JSON.stringify(successMsg)});}catch(e){alert(${JSON.stringify(fallbackMsg)});}});})();<\/script>`;
+  }
+  function groupProductsByPerson(list) {
+    const norm = (s) => String(s || "").trim().replace(/\s+/g, " ");
+    const groups = /* @__PURE__ */ new Map();
+    for (const p of list) {
+      const pname = norm(p.person);
+      const key = pname || "(Sin nombre)";
+      if (!groups.has(key)) {
+        groups.set(key, { name: key, items: /* @__PURE__ */ new Map(), units: 0, value: 0 });
+      }
+      const g = groups.get(key);
+      const code = p.code || "N/A";
+      const qty = Number(p.quantity || 1);
+      const value = (parsePrice(p.price) || 0) * qty;
+      const prev = g.items.get(code) || { ...p, quantity: 0, person: pname };
+      prev.quantity += qty;
+      prev.name || (prev.name = p.name);
+      prev.price || (prev.price = p.price);
+      prev.catalogPrice || (prev.catalogPrice = p.catalogPrice);
+      prev.image || (prev.image = p.image);
+      prev.person = pname;
+      g.items.set(code, prev);
+      g.units += qty;
+      g.value += value;
+    }
+    return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async function openPrintableDoc(productMap) {
+    var _a;
+    let totalQty = 0;
+    let totalValue = 0;
+    productMap.forEach((p) => {
+      const q = p.quantity || 1;
+      totalQty += q;
+      totalValue += (parsePrice(p.price) || 0) * q;
+    });
+    const allCaptured = ((_a = get()) == null ? void 0 : _a.capturedProducts) || [];
+    const sourceList = allCaptured.length > 0 ? allCaptured : Array.from(productMap.values());
+    const orderedGroups = groupProductsByPerson(sourceList);
+    const namedGroups = orderedGroups.filter((g) => g.name !== "(Sin nombre)");
+    const buildCardHTML = async (p, idx) => {
+      const price = p.price ? toMoney(parsePrice(p.price)) : "";
+      const cat = p.catalogPrice ? toMoney(parsePrice(p.catalogPrice)) : "";
+      const jpgSrc = p.image ? await toJPEGDataURL(p.image, 88, 88, { scale: 1.8, quality: 0.92 }) : "";
+      return `<div class="card" style="display:grid;grid-template-columns:88px 1fr;gap:8px;padding:8px;border:1px solid #e5e5e5;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.06);background:#fff;"><img src="${escapeHtml(jpgSrc)}" width="88" height="88" onerror="this.style.visibility='hidden'" style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #ddd;background:#fff;"><div><p style="margin:0;line-height:1.15;font-size:13px;"><strong>Producto ${idx}</strong> – <strong>Código:</strong> ${escapeHtml(p.code || "")} ${p.quantity > 1 ? `<strong>X${p.quantity}</strong>` : ""}<br><strong>Nombre:</strong> ${escapeHtml(p.name || "")}<br><strong>Precio:</strong> ${escapeHtml(price)} ${cat ? `<small>(Cat: ${escapeHtml(cat)})</small>` : ""}</p></div></div>`;
+    };
+    let bodyGridHTML = "";
+    if (orderedGroups.length > 0) {
+      const sections = await Promise.all(
+        orderedGroups.map(async (g) => {
+          const cards = await Promise.all(Array.from(g.items.values()).map((p, i) => buildCardHTML(p, i + 1)));
+          return `<section class="person-section" style="margin:12px 0 8px 0;"><p class="person-h" style="margin:0 0 6px 0;line-height:1.15;font-size:14px;font-weight:700;">${escapeHtml(g.name)} – ${g.units} und – ${escapeHtml(toMoney(g.value))}</p><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">${cards.join("\n")}</div></section>`;
+        })
+      );
+      bodyGridHTML = sections.join("\n");
+    } else {
+      const cards = await Promise.all(Array.from(productMap.values()).map((p, i) => buildCardHTML(p, i + 1)));
+      bodyGridHTML = `<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">${cards.join("\n")}</div>`;
+    }
+    const perPersonHTML = namedGroups.length ? `<div class="perperson" style="margin:6px 0 8px 0;font-size:13px;"><p style="margin:0;line-height:1.15;"><strong>Totales por persona:</strong></p>${namedGroups.map((x) => `<p style="margin:0;line-height:1.15;">• <span class="pp-name">${escapeHtml(x.name)}</span> – ${x.units} und – ${escapeHtml(toMoney(x.value))}</p>`).join("")}</div>` : "";
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Productos capturados</title><style>html,body,div,section,p,ul,li{margin:0;padding:0}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:16px;background:#fafafa;color:#222;line-height:1.15}.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}.header .btn{padding:6px 10px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}.summary{margin:4px 0 8px 0;font-size:13px}@media print{.header{display:none}}</style></head><body><div class="header"><div><strong>Productos capturados</strong></div><div><button class="btn" id="copy">Copiar todo</button><button class="btn" onclick="window.print()">Imprimir / PDF</button></div></div><div id="content"><div class="summary"><p style="margin:0;line-height:1.15;"><strong>Total unidades:</strong> ${totalQty}&nbsp;&nbsp;<strong>Total estimado:</strong> ${escapeHtml(toMoney(totalValue))}</p></div>${perPersonHTML}${bodyGridHTML}</div>${buildCopyScript("copy", "content", "Copiado. Ahora pégalo en Google Docs (Ctrl+V).", "No se pudo copiar automáticamente. Selecciona el contenido y copia (Ctrl+C).")}</body></html>`;
+    return openHtmlBlobTab(html);
+  }
+  function openSubtotalsTable(productMap) {
+    const sortedGroups = groupProductsByPerson(productMap.values());
+    let globalTotal = 0;
+    let globalQty = 0;
+    sortedGroups.forEach((g) => {
+      globalQty += g.units;
+      globalTotal += g.value;
+    });
+    const rows = sortedGroups.map(
+      (g) => `<tr><td style="padding:8px; border:1px solid #ccc;">${escapeHtml(g.name)}</td><td style="padding:8px; border:1px solid #ccc; text-align:center;">${g.units}</td><td style="padding:8px; border:1px solid #ccc; text-align:right;">${escapeHtml(toMoney(g.value))}</td></tr>`
+    ).join("");
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tabla de Subtotales</title><style>body{font-family:Arial,sans-serif;margin:24px;background:#fff;color:#222}table{border-collapse:collapse;width:100%;max-width:600px;margin-bottom:20px}th{background-color:#f5f5f5;padding:10px;border:1px solid #ccc;text-align:left}.header{display:flex;gap:8px;align-items:center;margin-bottom:12px}.btn{padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}</style></head><body><div class="header"><button class="btn" id="copyBtn">Copiar Tabla</button><button class="btn" onclick="window.close()">Cerrar</button></div><table id="subtotalsTable"><thead><tr><th>Persona</th><th style="text-align:center;">Unidades</th><th style="text-align:right;">Subtotal</th></tr></thead><tbody>${rows}</tbody><tfoot><tr style="font-weight:bold; background-color:#f9f9f9;"><td style="padding:8px; border:1px solid #ccc;">TOTAL</td><td style="padding:8px; border:1px solid #ccc; text-align:center;">${globalQty}</td><td style="padding:8px; border:1px solid #ccc; text-align:right;">${escapeHtml(toMoney(globalTotal))}</td></tr></tfoot></table>${buildCopyScript("copyBtn", "subtotalsTable", "Tabla copiada al portapapeles. Pégala en Excel o Docs.", "Error al copiar.")}</body></html>`;
+    return openHtmlBlobTab(html);
+  }
+  async function openFailedReport(productMap) {
+    let totalQty = 0;
+    productMap.forEach((p) => {
+      totalQty += Number(p.quantity || 1);
+    });
+    const orderedGroups = groupProductsByPerson(productMap.values());
+    const hasNamedGroups = orderedGroups.some((g) => g.name !== "(Sin nombre)");
+    const buildCardHTML = async (p) => {
+      const jpgSrc = p.image ? await toJPEGDataURL(p.image, 88, 88, { scale: 1.8, quality: 0.92 }) : "";
+      return `<div class="card" style="display:grid;grid-template-columns:88px 1fr;gap:8px;padding:8px;border:1px solid #f5c6c6;border-radius:10px;background:#fffafa;"><img src="${escapeHtml(jpgSrc)}" width="88" height="88" onerror="this.style.visibility='hidden'" style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #fcc;background:#fff;"><div><p style="margin:0;line-height:1.15;font-size:13px;color:#333;"><strong>Código:</strong> ${escapeHtml(p.code || "")} ${p.quantity > 1 ? `<strong style="color:#c00">X${p.quantity}</strong>` : ""}<br><strong>Nombre:</strong> ${escapeHtml(p.name || "")}<br><span style="display:inline-block;margin-top:4px;padding:2px 6px;background:#fee;color:#c00;border-radius:4px;font-size:11px;font-weight:bold;">Agotado / No disponible</span></p></div></div>`;
+    };
+    let bodyGridHTML = "";
+    if (orderedGroups.length > 0 && hasNamedGroups) {
+      const sections = await Promise.all(
+        orderedGroups.map(async (g) => {
+          const cards = await Promise.all(Array.from(g.items.values()).map((p) => buildCardHTML(p)));
+          return `<section class="person-section" style="margin:12px 0 8px 0;"><p class="person-h" style="margin:0 0 6px 0;line-height:1.15;font-size:14px;font-weight:700;color:#c00;">${escapeHtml(g.name)}</p><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">${cards.join("\n")}</div></section>`;
+        })
+      );
+      bodyGridHTML = sections.join("\n");
+    } else {
+      const cards = await Promise.all(Array.from(productMap.values()).map((p) => buildCardHTML(p)));
+      bodyGridHTML = `<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">${cards.join("\n")}</div>`;
+    }
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Reporte de Agotados</title><style>html,body,div,section,p{margin:0;padding:0}*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line-height:1.15}.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px;flex-wrap:wrap}.header .btn{padding:6px 10px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}@media print{.header{display:none}}</style></head><body><div class="header"><div><strong style="color:#c00;font-size:18px;">Reporte de Productos Agotados</strong></div><div><button class="btn" id="copy">Copiar para WhatsApp/Docs</button></div></div><div id="content"><p style="margin-bottom:12px;font-size:14px;"><strong>Total de productos no disponibles:</strong> ${totalQty}</p>${bodyGridHTML}</div>${buildCopyScript("copy", "content", "Copiado. Ahora pégalo en WhatsApp o Docs.", "Error al copiar.")}</body></html>`;
+    return openHtmlBlobTab(html);
+  }
+  function drawLine(ctx, txt, x, y) {
+    ctx.fillText(txt, x, y);
+    return ctx.measureText(txt).width;
+  }
+  function drawWrap(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = String(text).split(/\s+/);
+    let line = "";
+    let yy = y;
+    let maxUsed = 0;
+    for (let n = 0; n < words.length; n++) {
+      const test = `${line}${words[n]} `;
+      if (ctx.measureText(test).width > maxWidth && n > 0) {
+        ctx.fillText(line, x, yy);
+        maxUsed = Math.max(maxUsed, ctx.measureText(line).width);
+        line = `${words[n]} `;
+        yy += lineHeight;
+      } else {
+        line = test;
+      }
+    }
+    ctx.fillText(line, x, yy);
+    maxUsed = Math.max(maxUsed, ctx.measureText(line).width);
+    return { endY: yy, maxWidthUsed: maxUsed };
+  }
+  async function renderCardToPNG(p, i = 1) {
+    const PAD = 18;
+    const IMG = 120;
+    const W = 1100;
+    const H = 520;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Failed to get 2D context");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    const imgX = PAD;
+    const imgY = PAD;
+    const imgRight = imgX + IMG;
+    const imgBottom = imgY + IMG;
+    let drewImage = false;
+    if (p.image) {
+      try {
+        const img = await loadImageBypassingCORS(p.image);
+        ctx.drawImage(img, imgX, imgY, IMG, IMG);
+        drewImage = true;
+      } catch (e) {
+        drewImage = false;
+        log("debug", "Failed to render image to PNG canvas", e);
+      }
+    }
+    if (!drewImage) {
+      ctx.fillStyle = "#f3f3f3";
+      ctx.fillRect(imgX, imgY, IMG, IMG);
+      ctx.strokeStyle = "#d0d0d0";
+      ctx.strokeRect(imgX + 0.5, imgY + 0.5, IMG - 1, IMG - 1);
+      ctx.fillStyle = "#999999";
+      ctx.font = "14px Arial";
+      ctx.fillText("sin imagen", imgX + 24, imgY + IMG / 2 + 5);
+    }
+    const X0 = imgX + IMG + 20;
+    let tRight = X0;
+    let y = PAD + 10;
+    ctx.fillStyle = "#111111";
+    ctx.font = "bold 16px Arial";
+    tRight = Math.max(tRight, X0 + drawLine(ctx, `Producto ${i}`, X0, y));
+    y += 28;
+    ctx.font = "bold 18px Arial";
+    const qtyTxt = p.quantity > 1 ? `  X${p.quantity}` : "";
+    tRight = Math.max(tRight, X0 + drawLine(ctx, `Código: ${p.code || ""}${qtyTxt}`, X0, y));
+    y += 28;
+    ctx.font = "16px Arial";
+    const wrap1 = drawWrap(ctx, `Nombre: ${p.name || ""}`, X0, y, W - X0 - PAD, 20);
+    y = wrap1.endY;
+    tRight = Math.max(tRight, X0 + wrap1.maxWidthUsed);
+    y += 28;
+    ctx.font = "16px Arial";
+    const wrapP = drawWrap(ctx, `Persona: ${p.person || ""}`, X0, y, W - X0 - PAD, 20);
+    y = wrapP.endY;
+    tRight = Math.max(tRight, X0 + wrapP.maxWidthUsed);
+    y += 28;
+    const priceN = parsePrice(p.price);
+    const catN = parsePrice(p.catalogPrice);
+    ctx.font = "16px Arial";
+    const priceLine = `Precio: ${priceN ? toMoney(priceN) : ""}${catN ? `  (Cat: ${toMoney(catN)})` : ""}`;
+    tRight = Math.max(tRight, X0 + drawLine(ctx, priceLine, X0, y));
+    const textBottom = y + 1;
+    const contentLeft = Math.min(imgX, X0);
+    const contentTop = PAD;
+    const contentRight = Math.max(imgRight, tRight);
+    const contentBottom = Math.max(imgBottom, textBottom);
+    const OUTPAD = 14;
+    const sx = Math.max(0, contentLeft - OUTPAD);
+    const sy = Math.max(0, contentTop - OUTPAD);
+    const sw = Math.min(W - sx, contentRight - contentLeft + OUTPAD * 2);
+    const sh = Math.min(H - sy, contentBottom - contentTop + OUTPAD * 2);
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(sw));
+    out.height = Math.max(1, Math.round(sh));
+    const octx = out.getContext("2d");
+    if (!octx) throw new Error("Failed to get 2D context");
+    octx.fillStyle = "#ffffff";
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.drawImage(canvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+    octx.strokeStyle = "#e6e6e6";
+    octx.strokeRect(0.5, 0.5, out.width - 1, out.height - 1);
+    return out.toDataURL("image/png");
+  }
+  async function openDocsPNG(productMap) {
+    const promises = Array.from(productMap.values()).map(async (p, i) => {
+      try {
+        const dataURL = await renderCardToPNG(p, i + 1);
+        return `<img src="${escapeHtml(dataURL)}" style="max-width:100%;display:block;margin:10px 0;border:1px solid #eee;border-radius:8px">`;
+      } catch (e) {
+        log("error", "PNG embed fail", { code: p.code, e });
+        return '<div style="padding:12px;border:1px solid #eee;border-radius:8px;background:#fafafa">Sin imagen (no compatible)</div>';
+      }
+    });
+    const imgs = await Promise.all(promises);
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Docs – PNG incrustado (recortado)</title><style>body{font-family:Arial,Helvetica,sans-serif;margin:24px;background:#fff;color:#222}.header{display:flex;gap:8px;align-items:center;margin-bottom:12px}.btn{padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}@media print{.header{display:none}}</style></head><body><div class="header"><button class="btn" id="copy">Copiar todo</button><button class="btn" onclick="window.print()">Imprimir / PDF</button></div><div id="content">${imgs.join("\n")}</div>${buildCopyScript("copy", "content", "Copiado. Ahora pégalo en Google Docs (Ctrl+V).", "No se pudo copiar automáticamente. Selecciona todo (Ctrl+A) y luego copia (Ctrl+C).")}</body></html>`;
+    return openHtmlBlobTab(html);
+  }
+  function exportBackup(stateData) {
+    const json = JSON.stringify(stateData, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `novaventa-backup-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 100);
+  }
+  function setCooldown(message, ms = 1500, onSkip = null) {
+    const bar = document.getElementById("nvCooldown");
+    if (!bar) return;
+    bar.replaceChildren();
+    const info = document.createElement("div");
+    info.className = "nv-cooldown-info";
+    const msgSpan = document.createElement("span");
+    msgSpan.textContent = String(message || "");
+    info.appendChild(msgSpan);
+    const timerSpan = document.createElement("span");
+    timerSpan.className = "nv-cooldown-timer";
+    info.appendChild(timerSpan);
+    bar.appendChild(info);
+    if (onSkip) {
+      const skipBtn = document.createElement("button");
+      skipBtn.type = "button";
+      skipBtn.className = "nv-btn nv-btn--secondary nv-btn--sm";
+      skipBtn.textContent = "Saltar y continuar";
+      skipBtn.addEventListener("click", onSkip);
+      bar.appendChild(skipBtn);
+    }
+    bar.classList.remove("nv-hidden");
+    const startedAt = Date.now();
+    if (window.__nvCooldownTimer) {
+      clearInterval(window.__nvCooldownTimer);
+    }
+    const updateCountdown = () => {
+      const remaining = Math.max(0, ms - (Date.now() - startedAt));
+      timerSpan.textContent = `(reintento en ${Math.ceil(remaining / 1e3)}s)`;
+      if (remaining <= 0 && window.__nvCooldownTimer) {
+        clearInterval(window.__nvCooldownTimer);
+        window.__nvCooldownTimer = null;
+      }
+    };
+    updateCountdown();
+    window.__nvCooldownTimer = window.setInterval(updateCountdown, 200);
+  }
+  function hideCooldown() {
+    const bar = document.getElementById("nvCooldown");
+    if (bar) {
+      bar.classList.add("nv-hidden");
+      bar.replaceChildren();
+    }
+    if (window.__nvCooldownTimer) {
+      clearInterval(window.__nvCooldownTimer);
+      window.__nvCooldownTimer = null;
+    }
+  }
+  const DEFAULT_DRAWER_WIDTH = 370;
+  const MIN_DRAWER_WIDTH = 320;
+  const MAX_DRAWER_WIDTH = 720;
+  const VIEWPORT_GUTTER = 48;
+  const ABSOLUTE_MIN_FLOOR = 240;
+  let activeLayoutController = null;
+  function clampDrawerWidth(requestedWidth, viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1024) {
+    const safeViewport = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1024;
+    const maxAllowed = Math.max(
+      Math.min(ABSOLUTE_MIN_FLOOR, safeViewport),
+      Math.min(MAX_DRAWER_WIDTH, safeViewport - VIEWPORT_GUTTER)
+    );
+    const minAllowed = Math.min(MIN_DRAWER_WIDTH, maxAllowed);
+    const candidate = Number.isFinite(requestedWidth) && requestedWidth > 0 ? requestedWidth : DEFAULT_DRAWER_WIDTH;
+    return Math.round(Math.min(maxAllowed, Math.max(minAllowed, candidate)));
+  }
+  function applyDrawerWidth(drawer, requestedWidth, viewportWidth) {
+    const clamped = clampDrawerWidth(requestedWidth, viewportWidth);
+    drawer.style.width = `${clamped}px`;
+    return clamped;
+  }
+  function applyDrawerVisibility(drawer, pill, isCollapsed) {
+    drawer.classList.toggle("nv-hidden", isCollapsed);
+    pill.classList.toggle("nv-hidden", !isCollapsed);
+  }
+  function teardownDrawerLayout() {
+    if (activeLayoutController) {
+      activeLayoutController.abort();
+      activeLayoutController = null;
+    }
+  }
+  function bindDrawerLayout(drawer, handle, onWidthCommit) {
+    teardownDrawerLayout();
+    const controller = new AbortController();
+    activeLayoutController = controller;
+    const { signal } = controller;
+    let dragging = false;
+    const stopDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      handle.classList.remove("nv-resize-handle--active");
+      const parsed = parseInt(drawer.style.width, 10);
+      const finalWidth = clampDrawerWidth(
+        Number.isFinite(parsed) ? parsed : drawer.getBoundingClientRect().width,
+        window.innerWidth
+      );
+      drawer.style.width = `${finalWidth}px`;
+      onWidthCommit(finalWidth);
+    };
+    handle.addEventListener(
+      "pointerdown",
+      (e) => {
+        e.preventDefault();
+        dragging = true;
+        handle.classList.add("nv-resize-handle--active");
+      },
+      { signal }
+    );
+    window.addEventListener(
+      "pointermove",
+      (e) => {
+        if (!dragging) return;
+        const nextWidth = clampDrawerWidth(window.innerWidth - e.clientX, window.innerWidth);
+        drawer.style.width = `${nextWidth}px`;
+      },
+      { signal }
+    );
+    window.addEventListener("pointerup", stopDrag, { signal });
+    window.addEventListener("pointercancel", stopDrag, { signal });
+    window.addEventListener(
+      "resize",
+      () => {
+        const currentWidth = parseInt(drawer.style.width, 10) || DEFAULT_DRAWER_WIDTH;
+        applyDrawerWidth(drawer, currentWidth, window.innerWidth);
+      },
+      { signal }
+    );
+    return controller;
   }
   function renderSummary(totalQty, totalValueNumber) {
     const summary = document.createElement("div");
@@ -831,7 +1358,7 @@
     pTitle.appendChild(strongTitle);
     if (o.type === "failed" || /fallido/i.test(String(label))) {
       const small = document.createElement("small");
-      small.style.color = "#c00";
+      small.className = "nv-badge-failed";
       small.textContent = " no agregado al carrito";
       pTitle.appendChild(document.createTextNode(" "));
       pTitle.appendChild(small);
@@ -890,824 +1417,95 @@
     }
     return item;
   }
-  async function renderCardToPNG(p, i = 1) {
-    const PAD = 18, IMG = 120;
-    const W = 1100, H = 520;
-    const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Failed to get 2D context");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, W, H);
-    const imgX = PAD, imgY = PAD;
-    let imgRight = imgX + IMG, imgBottom = imgY + IMG;
-    let drewImage = false;
-    if (p.image) {
-      try {
-        const img = await loadImageBypassingCORS(p.image);
-        ctx.drawImage(img, imgX, imgY, IMG, IMG);
-        drewImage = true;
-      } catch (e) {
-        drewImage = false;
-        log("debug", "Failed to render image to PNG canvas", e);
-      }
+  function createEmptyState(message) {
+    const p = document.createElement("p");
+    p.className = "nv-empty-state";
+    p.textContent = message;
+    return p;
+  }
+  function sortProductsByMode(list, mode) {
+    const copy = list.slice();
+    if (mode === "name") {
+      copy.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    } else if (mode === "price") {
+      copy.sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
+    } else if (mode === "price_desc") {
+      copy.sort((a, b) => parsePrice(b.price) - parsePrice(a.price));
     }
-    if (!drewImage) {
-      ctx.fillStyle = "#f3f3f3";
-      ctx.fillRect(imgX, imgY, IMG, IMG);
-      ctx.strokeStyle = "#d0d0d0";
-      ctx.strokeRect(imgX + 0.5, imgY + 0.5, IMG - 1, IMG - 1);
-      ctx.fillStyle = "#999";
-      ctx.font = "14px Arial";
-      ctx.fillText("sin imagen", imgX + 40, imgY + IMG / 2 + 5);
-    }
-    const X0 = imgX + IMG + 20;
-    let tRight = X0;
-    let y = PAD + 10;
-    ctx.fillStyle = "#111";
-    ctx.font = "bold 16px Arial";
-    tRight = Math.max(tRight, X0 + drawLine(ctx, `Producto ${i}`, X0, y));
-    y += 28;
-    ctx.font = "bold 18px Arial";
-    const qtyTxt = p.quantity > 1 ? `  X${p.quantity}` : "";
-    tRight = Math.max(tRight, X0 + drawLine(ctx, `Código: ${p.code || ""}${qtyTxt}`, X0, y));
-    y += 28;
-    ctx.font = "16px Arial";
-    const wrap1 = drawWrap(ctx, `Nombre: ${p.name || ""}`, X0, y, W - X0 - PAD, 20);
-    y = wrap1.endY;
-    tRight = Math.max(tRight, X0 + wrap1.maxWidthUsed);
-    y += 28;
-    ctx.font = "16px Arial";
-    const wrapP = drawWrap(ctx, `Persona: ${p.person || ""}`, X0, y, W - X0 - PAD, 20);
-    y = wrapP.endY;
-    tRight = Math.max(tRight, X0 + wrapP.maxWidthUsed);
-    y += 28;
-    const priceN = parsePrice(p.price), catN = parsePrice(p.catalogPrice);
-    ctx.font = "16px Arial";
-    const priceLine = `Precio: ${priceN ? toMoney(priceN) : ""}${catN ? `  (Cat: ${toMoney(catN)})` : ""}`;
-    tRight = Math.max(tRight, X0 + drawLine(ctx, priceLine, X0, y));
-    const textBottom = y + 1;
-    const contentLeft = Math.min(imgX, X0);
-    const contentTop = PAD;
-    const contentRight = Math.max(imgRight, tRight);
-    const contentBottom = Math.max(imgBottom, textBottom);
-    const OUTPAD = 14;
-    const sx = Math.max(0, contentLeft - OUTPAD);
-    const sy = Math.max(0, contentTop - OUTPAD);
-    const sw = Math.min(W - sx, contentRight - contentLeft + OUTPAD * 2);
-    const sh = Math.min(H - sy, contentBottom - contentTop + OUTPAD * 2);
-    const out = document.createElement("canvas");
-    out.width = Math.max(1, Math.round(sw));
-    out.height = Math.max(1, Math.round(sh));
-    const octx = out.getContext("2d");
-    if (!octx) throw new Error("Failed to get 2D context");
-    octx.fillStyle = "#ffffff";
-    octx.fillRect(0, 0, out.width, out.height);
-    octx.drawImage(canvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
-    octx.strokeStyle = "#e6e6e6";
-    octx.strokeRect(0.5, 0.5, out.width - 1, out.height - 1);
-    return out.toDataURL("image/png");
+    return copy;
   }
-  async function openPrintableDoc(productMap) {
-    var _a;
-    let totalQty = 0;
-    let totalValue = 0;
-    productMap.forEach((p) => {
-      const q = p.quantity || 1;
-      const priceN = parsePrice(p.price);
-      totalQty += q;
-      totalValue += (priceN || 0) * q;
-    });
-    const norm = (s) => String(s || "").trim().replace(/\s+/g, " ");
-    const allCaptured = ((_a = get()) == null ? void 0 : _a.capturedProducts) || [];
-    const groups = /* @__PURE__ */ new Map();
-    allCaptured.forEach((p) => {
-      const pname = norm(p.person);
-      const key = pname || "(Sin nombre)";
-      if (!groups.has(key)) groups.set(key, { name: pname || "(Sin nombre)", items: /* @__PURE__ */ new Map(), units: 0, value: 0 });
-      const g = groups.get(key);
-      const code = p.code || "N/A";
-      const q = Number(p.quantity || 1);
-      const v = (parsePrice(p.price) || 0) * q;
-      const prev = g.items.get(code) || { ...p, quantity: 0, person: pname };
-      prev.quantity += q;
-      if (!prev.name) prev.name = p.name;
-      if (!prev.price) prev.price = p.price;
-      if (!prev.catalogPrice) prev.catalogPrice = p.catalogPrice;
-      if (!prev.image) prev.image = p.image;
-      prev.person = pname;
-      g.items.set(code, prev);
-      g.units += q;
-      g.value += v;
-    });
-    const perPersonList = Array.from(groups.values()).filter((g) => g.name && g.name !== "(Sin nombre)").sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((g) => ({ name: g.name, units: g.units, value: g.value }));
-    const buildCardHTML = async (p, idx) => {
-      const price = p.price ? toMoney(parsePrice(p.price)) : "";
-      const cat = p.catalogPrice ? toMoney(parsePrice(p.catalogPrice)) : "";
-      const jpgSrc = p.image ? await toJPEGDataURL(p.image, 88, 88, { scale: 1.8, quality: 0.92 }) : "";
-      return `
-<div class="card" style="display:grid;grid-template-columns:88px 1fr;gap:8px;padding:8px;border:1px solid #e5e5e5;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.06);background:#fff;">
-  <img src="${jpgSrc}" width="88" height="88" onerror="this.style.visibility='hidden'"
-       style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #ddd;background:#fff;">
-  <div>
-    <p style="margin:0;line-height:1.15;font-size:13px;">
-      <strong>Producto ${idx}</strong> – <strong>Código:</strong> ${p.code || ""} ${p.quantity > 1 ? `<strong>X${p.quantity}</strong>` : ""}
-      <br><strong>Nombre:</strong> ${p.name || ""}
-      <br><strong>Precio:</strong> ${price} ${cat ? `<small>(Cat: ${cat})</small>` : ""}
-    </p>
-  </div>
-</div>`;
-    };
-    let bodyGridHTML = "";
-    if (groups.size > 0) {
-      const orderedGroups = Array.from(groups.values()).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-      const sections = await Promise.all(orderedGroups.map(async (g) => {
-        const itemsArr = Array.from(g.items.values());
-        const cards = await Promise.all(itemsArr.map((p, i) => buildCardHTML(p, i + 1)));
-        return `
-<section class="person-section" style="margin:12px 0 8px 0;">
-  <p class="person-h" style="margin:0 0 6px 0;line-height:1.15;font-size:14px;font-weight:700;">
-    ${g.name} – ${g.units} und – ${toMoney(g.value)}
-  </p>
-  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">
-    ${cards.join("\n")}
-  </div>
-</section>`;
-      }));
-      bodyGridHTML = sections.join("\n");
-    } else {
-      const itemsArr = Array.from(productMap.values());
-      const cards = await Promise.all(itemsArr.map((p, i) => buildCardHTML(p, i + 1)));
-      bodyGridHTML = `<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">${cards.join("\n")}</div>`;
-    }
-    const perPersonHTML = perPersonList.length ? `
-    <div class="perperson" style="margin:6px 0 8px 0;font-size:13px;">
-      <p style="margin:0;line-height:1.15;"><strong>Totales por persona:</strong></p>
-      ${perPersonList.map((x) => `
-        <p style="margin:0;line-height:1.15;">• <span class="pp-name">${x.name}</span> – ${x.units} und – ${toMoney(x.value)}</p>
-      `).join("")}
-    </div>` : "";
-    const html = `<!doctype html>
-<html lang="es"><head><meta charset="utf-8">
-<title>Productos capturados</title>
-<style>
-html,body,div,section,p,ul,li{margin:0;padding:0}
-*{box-sizing:border-box}
-body{font-family:Arial,Helvetica,sans-serif;margin:16px;background:#fafafa;color:#222;line-height:1.15}
-.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}
-.header .btn{padding:6px 10px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}
-.summary{margin:4px 0 8px 0;font-size:13px}
-@media print {.header{display:none}}
-</style></head>
-<body>
-  <div class="header">
-    <div><strong>Productos capturados</strong></div>
-    <div>
-      <button class="btn" id="copy">Copiar todo</button>
-      <button class="btn" onclick="window.print()">Imprimir / PDF</button>
-    </div>
-  </div>
-  <div id="content">
-    <div class="summary">
-      <p style="margin:0;line-height:1.15;">
-        <strong>Total unidades:</strong> ${totalQty}
-        &nbsp;&nbsp;
-        <strong>Total estimado:</strong> ${toMoney(totalValue)}
-      </p>
-    </div>
-    ${perPersonHTML}
-    ${bodyGridHTML}
-  </div>
-  <script>
-    (function(){
-      const btn = document.getElementById('copy');
-      btn.addEventListener('click', () => {
-        try{
-          const sel = window.getSelection();
-          const range = document.createRange();
-          range.selectNodeContents(document.getElementById('content'));
-          sel.removeAllRanges(); sel.addRange(range);
-          const ok = document.execCommand('copy');
-          if (!ok) throw new Error('copy falló');
-          alert('Copiado. Ahora pégalo en Google Docs (Ctrl+V).');
-        } catch(e) {
-          alert('No se pudo copiar automáticamente. Selecciona el contenido y copia (Ctrl+C).');
-        }
-      });
-    })();
-  <\/script>
-</body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-  async function openDocsPNG(productMap) {
-    const promises = Array.from(productMap.values()).map(async (p, i) => {
-      try {
-        const dataURL = await renderCardToPNG(p, i + 1);
-        return `<img src="${dataURL}" style="max-width:100%;display:block;margin:10px 0;border:1px solid #eee;border-radius:8px">`;
-      } catch (e) {
-        log("error", "PNG embed fail", { code: p.code, e });
-        return `<div style="padding:12px;border:1px solid #eee;border-radius:8px;background:#fafafa">Sin imagen (no compatible)</div>`;
-      }
-    });
-    const imgs = await Promise.all(promises);
-    const html = `<!doctype html>
-<html lang="es"><head><meta charset="utf-8">
-<title>Docs – PNG incrustado (recortado)</title>
-<style>
-  body{font-family:Arial,Helvetica,sans-serif;margin:24px;background:#fff;color:#222}
-  .header{display:flex;gap:8px;align-items:center;margin-bottom:12px}
-  .btn{padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}
-  @media print {.header{display:none}}
-</style></head>
-<body>
-  <div class="header">
-    <button class="btn" id="copy">Copiar todo</button>
-    <button class="btn" onclick="window.print()">Imprimir / PDF</button>
-  </div>
-  <div id="content">
-    ${imgs.join("\n")}
-  </div>
-  <script>
-    (function(){
-      const btn = document.getElementById('copy');
-      btn.addEventListener('click', async () => {
-        try{
-          const sel = window.getSelection();
-          const range = document.createRange();
-          range.selectNodeContents(document.getElementById('content'));
-          sel.removeAllRanges(); sel.addRange(range);
-          const ok = document.execCommand('copy');
-          if (!ok) throw new Error('execCommand(copy) falló');
-          alert('Copiado. Ahora pégalo en Google Docs (Ctrl+V).');
-        } catch(e) {
-          alert('No se pudo copiar automáticamente. Selecciona todo (Ctrl+A) y luego copia (Ctrl+C).');
-        }
-      });
-    })();
-  <\/script>
-</body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-  function openSubtotalsTable(productMap) {
-    const groups = /* @__PURE__ */ new Map();
-    let globalTotal = 0;
-    let globalQty = 0;
-    productMap.forEach((p) => {
-      const person = String(p.person || "(Sin nombre)").trim();
-      const q = Number(p.quantity || 1);
-      const v = (parsePrice(p.price) || 0) * q;
-      if (!groups.has(person)) groups.set(person, { name: person, units: 0, value: 0 });
-      const g = groups.get(person);
-      g.units += q;
-      g.value += v;
-      globalQty += q;
-      globalTotal += v;
-    });
-    const sortedGroups = Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
-    const rows = sortedGroups.map((g) => `
-      <tr>
-        <td style="padding:8px; border:1px solid #ccc;">${g.name}</td>
-        <td style="padding:8px; border:1px solid #ccc; text-align:center;">${g.units}</td>
-        <td style="padding:8px; border:1px solid #ccc; text-align:right;">${toMoney(g.value)}</td>
-      </tr>
-    `).join("");
-    const html = `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Tabla de Subtotales</title>
-<style>
-  body{font-family:Arial,sans-serif;margin:24px;background:#fff;color:#222}
-  table { border-collapse: collapse; width: 100%; max-width: 600px; margin-bottom: 20px; }
-  th { background-color: #f5f5f5; padding: 10px; border: 1px solid #ccc; text-align: left; }
-  .header{display:flex;gap:8px;align-items:center;margin-bottom:12px}
-  .btn{padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}
-</style></head>
-<body>
-  <div class="header">
-    <button class="btn" id="copyBtn">Copiar Tabla</button>
-    <button class="btn" onclick="window.close()">Cerrar</button>
-  </div>
-  <table id="subtotalsTable">
-    <thead><tr><th>Persona</th><th style="text-align:center;">Unidades</th><th style="text-align:right;">Subtotal</th></tr></thead>
-    <tbody>${rows}</tbody>
-    <tfoot><tr style="font-weight:bold; background-color:#f9f9f9;">
-      <td style="padding:8px; border:1px solid #ccc;">TOTAL</td>
-      <td style="padding:8px; border:1px solid #ccc; text-align:center;">${globalQty}</td>
-      <td style="padding:8px; border:1px solid #ccc; text-align:right;">${toMoney(globalTotal)}</td>
-    </tr></tfoot>
-  </table>
-  <script>
-    document.getElementById('copyBtn').addEventListener('click', () => {
-      try { const sel = window.getSelection(); const range = document.createRange(); range.selectNodeContents(document.getElementById('subtotalsTable')); sel.removeAllRanges(); sel.addRange(range); document.execCommand('copy'); alert('Tabla copiada al portapapeles. Pégala en Excel o Docs.'); } catch (e) { alert('Error al copiar.'); }
-    });
-  <\/script>
-</body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-  function exportBackup(stateData) {
-    const json = JSON.stringify(stateData, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `novaventa-backup-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 100);
-  }
-  async function openFailedReport(productMap) {
-    let totalQty = 0;
-    const groups = /* @__PURE__ */ new Map();
-    productMap.forEach((p) => {
-      totalQty += Number(p.quantity || 1);
-      const pname = String(p.person || "").trim().replace(/\s+/g, " ") || "(Sin nombre)";
-      if (!groups.has(pname)) groups.set(pname, { name: pname, items: [] });
-      groups.get(pname).items.push(p);
-    });
-    const buildCardHTML = async (p) => {
-      const jpgSrc = p.image ? await toJPEGDataURL(p.image, 88, 88, { scale: 1.8, quality: 0.92 }) : "";
-      return `
-<div class="card" style="display:grid;grid-template-columns:88px 1fr;gap:8px;padding:8px;border:1px solid #f5c6c6;border-radius:10px;background:#fffafA;">
-  <img src="${jpgSrc}" width="88" height="88" onerror="this.style.visibility='hidden'"
-       style="width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid #fcc;background:#fff;">
-  <div>
-    <p style="margin:0;line-height:1.15;font-size:13px;color:#333;">
-      <strong>Código:</strong> ${p.code || ""} ${p.quantity > 1 ? `<strong style="color:#c00">X${p.quantity}</strong>` : ""}
-      <br><strong>Nombre:</strong> ${p.name || ""}
-      <br><span style="display:inline-block;margin-top:4px;padding:2px 6px;background:#fee;color:#c00;border-radius:4px;font-size:11px;font-weight:bold;">Agotado / No disponible</span>
-    </p>
-  </div>
-</div>`;
-    };
-    let bodyGridHTML = "";
-    if (groups.size > 0 && Array.from(groups.keys()).some((k) => k !== "(Sin nombre)")) {
-      const orderedGroups = Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
-      const sections = await Promise.all(orderedGroups.map(async (g) => {
-        const cards = await Promise.all(g.items.map((p) => buildCardHTML(p)));
-        return `
-<section class="person-section" style="margin:12px 0 8px 0;">
-  <p class="person-h" style="margin:0 0 6px 0;line-height:1.15;font-size:14px;font-weight:700;color:#c00;">${g.name}</p>
-  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">${cards.join("\n")}</div>
-</section>`;
-      }));
-      bodyGridHTML = sections.join("\n");
-    } else {
-      const itemsArr = Array.from(productMap.values());
-      const cards = await Promise.all(itemsArr.map((p) => buildCardHTML(p)));
-      bodyGridHTML = `<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;">${cards.join("\n")}</div>`;
-    }
-    const html = `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Reporte de Agotados</title>
-<style>
-html,body,div,section,p{margin:0;padding:0} *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line-height:1.15}
-.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px;flex-wrap:wrap}
-.header .btn{padding:6px 10px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}
-@media print {.header{display:none}}
-</style></head><body>
-  <div class="header">
-    <div><strong style="color:#c00;font-size:18px;">Reporte de Productos Agotados</strong></div>
-    <div><button class="btn" id="copy">Copiar para WhatsApp/Docs</button></div>
-  </div>
-  <div id="content"><p style="margin-bottom:12px;font-size:14px;"><strong>Total de productos no disponibles:</strong> ${totalQty}</p>${bodyGridHTML}</div>
-  <script>document.getElementById('copy').addEventListener('click', () => { try{ const sel = window.getSelection(); const range = document.createRange(); range.selectNodeContents(document.getElementById('content')); sel.removeAllRanges(); sel.addRange(range); document.execCommand('copy'); alert('Copiado. Ahora pégalo en WhatsApp o Docs.'); } catch(e) { alert('Error al copiar.'); } });<\/script>
-</body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-  let isDragging = false;
-  let offsetX, offsetY;
-  let isResizing = false;
-  let appCallbacks$1 = {};
-  function onMouseDown(e) {
-    if (e.target.id === "resizeHandle") return;
-    isDragging = true;
-    const div = document.getElementById("productsInputContainer");
-    if (!div) return;
-    offsetX = e.clientX - div.getBoundingClientRect().left;
-    offsetY = e.clientY - div.getBoundingClientRect().top;
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
-  }
-  function onMouseMove(e) {
-    const div = document.getElementById("productsInputContainer");
-    if (!div) return;
-    if (isDragging) {
-      const isPinned = getUI().isPinned;
-      const scrollX = isPinned ? window.scrollX : 0;
-      const scrollY = isPinned ? window.scrollY : 0;
-      div.style.left = e.clientX - offsetX + scrollX + "px";
-      div.style.top = e.clientY - offsetY + scrollY + "px";
-    } else if (isResizing) {
-      div.style.width = e.clientX - div.getBoundingClientRect().left + "px";
-      div.style.height = e.clientY - div.getBoundingClientRect().top + "px";
-    }
-  }
-  function onMouseUp() {
-    isDragging = false;
-    isResizing = false;
-    document.removeEventListener("mousemove", onMouseMove);
-    document.removeEventListener("mouseup", onMouseUp);
-    const div = document.getElementById("productsInputContainer");
-    if (!div) return;
-    setUI({ windowPosition: { left: div.style.left, top: div.style.top, width: div.style.width, height: div.style.height } });
-  }
-  function onResizeMouseDown(e) {
-    isResizing = true;
-    e.preventDefault();
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
-  }
-  function minimizeWindow() {
-    const div = document.getElementById("productsInputContainer");
-    const minimizedBar = document.getElementById("minimizedBar");
-    if (!div || !minimizedBar) return;
-    div.style.display = "none";
-    minimizedBar.style.display = "block";
-    setUI({ isMinimized: true });
-  }
-  function restoreWindow(callbacks) {
-    const div = document.getElementById("productsInputContainer");
-    const minimizedBar = document.getElementById("minimizedBar");
-    if (!div || !minimizedBar) {
-      setUI({ isMinimized: false });
-      injectUI(callbacks);
-      return;
-    }
-    div.style.display = "flex";
-    minimizedBar.style.display = "none";
-    setUI({ isMinimized: false });
-  }
-  function togglePin() {
-    const div = document.getElementById("productsInputContainer");
-    const pinButton = document.getElementById("pinButton");
-    if (!div || !pinButton) return;
-    const isPinned = !getUI().isPinned;
-    const rect = div.getBoundingClientRect();
-    if (isPinned) {
-      div.style.position = "absolute";
-      div.style.top = rect.top + window.scrollY + "px";
-      div.style.left = rect.left + window.scrollX + "px";
-    } else {
-      div.style.position = "fixed";
-      div.style.top = rect.top + "px";
-      div.style.left = rect.left + "px";
-    }
-    pinButton.textContent = isPinned ? "Desfijar" : "Fijar";
-    setUI({ isPinned, windowPosition: { left: div.style.left, top: div.style.top, width: div.style.width, height: div.style.height } });
-  }
-  function ensureMinimizedBar(callbacks) {
-    let minimizedBar = document.getElementById("minimizedBar");
-    const isMin = getUI().isMinimized;
-    if (!minimizedBar) {
-      minimizedBar = document.createElement("div");
-      minimizedBar.id = "minimizedBar";
-      minimizedBar.textContent = "Abrir panel de productos";
-      minimizedBar.addEventListener("click", () => restoreWindow(callbacks));
-      Object.assign(minimizedBar.style, {
-        position: "fixed",
-        bottom: "10px",
-        left: "10px",
-        backgroundColor: "#4CAF50",
-        color: "#fff",
-        padding: "10px",
-        boxShadow: "0 0 10px rgba(0,0,0,0.2)",
-        zIndex: "2147483647",
-        cursor: "pointer",
-        borderRadius: "5px",
-        fontFamily: "Arial, sans-serif",
-        display: isMin ? "block" : "none"
-      });
-      (document.body || document.documentElement).prepend(minimizedBar);
-    } else {
-      minimizedBar.style.display = isMin ? "block" : "none";
-    }
-  }
-  function setCooldown(message, ms = 1500, onSkip = null) {
-    const bar = document.getElementById("nvCooldown");
-    if (!bar) return;
-    bar.replaceChildren();
-    const span = document.createElement("span");
-    span.textContent = String(message || "");
-    bar.appendChild(span);
-    if (onSkip) {
-      const sp = document.createElement("span");
-      sp.textContent = "  ";
-      bar.appendChild(sp);
-      const btn = document.createElement("button");
-      btn.textContent = "Saltar y continuar";
-      btn.style.marginLeft = "6px";
-      btn.addEventListener("click", onSkip);
-      bar.appendChild(btn);
-    }
-    const timerSpan = document.createElement("span");
-    timerSpan.style.marginLeft = "6px";
-    bar.appendChild(timerSpan);
-    bar.style.display = "block";
-    const t0 = Date.now();
-    if (window.__nvCooldownTimer) clearInterval(window.__nvCooldownTimer);
-    window.__nvCooldownTimer = window.setInterval(() => {
-      const left = Math.max(0, ms - (Date.now() - t0));
-      timerSpan.textContent = ` (reintento en ${Math.ceil(left / 1e3)}s)`;
-      if (left <= 0) clearInterval(window.__nvCooldownTimer);
-    }, 200);
-  }
-  function hideCooldown() {
-    const bar = document.getElementById("nvCooldown");
-    if (bar) {
-      bar.style.display = "none";
-      bar.replaceChildren();
-    }
-    if (window.__nvCooldownTimer) {
-      clearInterval(window.__nvCooldownTimer);
-      window.__nvCooldownTimer = null;
-    }
-  }
-  function injectUI(callbacks) {
-    appCallbacks$1 = callbacks || {};
-    try {
-      window.__nvUiObserverPaused = true;
-    } catch (e) {
-      log("debug", "Failed to pause observer", e);
-    }
-    if (document.getElementById("productsInputContainer")) {
-      ensureMinimizedBar(callbacks);
-      const st2 = get();
-      const isAdding = !!(st2 == null ? void 0 : st2.flags.isAddingProducts);
-      const ta = document.getElementById("productsInput");
-      if (ta) {
-        ta.disabled = isAdding;
-        if (document.activeElement !== ta) ta.value = ((st2 == null ? void 0 : st2.queue.products) || []).join("\n");
-      }
-      const startBtn = document.getElementById("startAdding");
-      if (startBtn) startBtn.style.display = isAdding ? "none" : "block";
-      const stopBtn2 = document.getElementById("stopAdding");
-      if (stopBtn2) stopBtn2.style.display = isAdding ? "block" : "none";
-      setTimeout(() => {
-        try {
-          window.__nvUiObserverPaused = false;
-        } catch (e) {
-          log("debug", "Failed to unpause observer", e);
-        }
-      }, 0);
-      return;
-    }
-    ensureMinimizedBar(callbacks);
-    const st = get();
-    const uiSt = st.ui || {};
-    const div = document.createElement("div");
-    div.id = "productsInputContainer";
-    div.style.display = uiSt.isMinimized ? "none" : "flex";
-    div.style.position = uiSt.isPinned ? "absolute" : "fixed";
-    div.style.top = "100px";
-    div.style.left = "100px";
-    div.style.width = "380px";
-    div.style.minWidth = "300px";
-    div.style.minHeight = "220px";
-    div.style.backgroundColor = "#f1f1f1";
-    div.style.boxShadow = "0 0 15px rgba(0,0,0,.3)";
-    div.style.zIndex = "2147483647";
-    div.style.borderRadius = "10px";
-    div.style.overflow = "hidden";
-    div.style.flexDirection = "column";
-    if (uiSt.windowPosition) {
-      if (uiSt.windowPosition.left) div.style.left = uiSt.windowPosition.left;
-      if (uiSt.windowPosition.top) div.style.top = uiSt.windowPosition.top;
-      if (uiSt.windowPosition.width) div.style.width = uiSt.windowPosition.width;
-      if (uiSt.windowPosition.height) div.style.height = uiSt.windowPosition.height;
-    }
-    const titleBar = document.createElement("div");
-    titleBar.className = "titleBar";
-    const title = document.createElement("span");
-    title.className = "title";
-    title.textContent = "Automatizacion de Pedidos";
-    titleBar.appendChild(title);
-    const titleButtons = document.createElement("div");
-    titleButtons.className = "buttons";
-    const pinButton = document.createElement("button");
-    pinButton.id = "pinButton";
-    pinButton.textContent = uiSt.isPinned ? "Desfijar" : "Fijar";
-    pinButton.addEventListener("click", togglePin);
-    titleButtons.appendChild(pinButton);
-    const minimizeButton = document.createElement("button");
-    minimizeButton.textContent = "Minimizar";
-    minimizeButton.addEventListener("click", minimizeWindow);
-    titleButtons.appendChild(minimizeButton);
-    try {
-      const logButton = document.createElement("button");
-      logButton.id = "nvLogButton";
-      const refresh = () => {
-        logButton.textContent = String(getLogLevel()).toLowerCase() === "debug" ? "Depurar" : "Registro";
-      };
-      refresh();
-      logButton.addEventListener("click", () => {
-        setLogLevel(String(getLogLevel()).toLowerCase() === "debug" ? "info" : "debug");
-        refresh();
-      });
-      titleButtons.appendChild(logButton);
-    } catch (e) {
-      log("warn", "Failed to render log button", e);
-    }
-    const exportBtn = document.createElement("button");
-    exportBtn.textContent = "Exportar";
-    exportBtn.title = "Exportar historial y configuracion a JSON";
-    exportBtn.addEventListener("click", () => {
-      exportBackup(get());
-    });
-    titleButtons.appendChild(exportBtn);
-    const hardResetBtn = document.createElement("button");
-    hardResetBtn.textContent = "Reset";
-    hardResetBtn.title = "Borrar todo el historial y configuracion";
-    hardResetBtn.addEventListener("click", () => {
-      if (confirm("¿Estas seguro de borrar TODO el historial de productos y la configuracion? Esta accion no se puede deshacer.")) {
-        hardReset();
-        window.location.reload();
-      }
-    });
-    titleButtons.appendChild(hardResetBtn);
-    titleBar.appendChild(titleButtons);
-    titleBar.addEventListener("mousedown", onMouseDown);
-    div.appendChild(titleBar);
-    const contentContainer = document.createElement("div");
-    contentContainer.className = "content";
-    const innerContainer = document.createElement("div");
-    innerContainer.className = "innerContainer";
-    const textareaLabel = document.createElement("label");
-    textareaLabel.textContent = "Lista de productos (codigo[-cantidad] persona):";
-    innerContainer.appendChild(textareaLabel);
-    const textarea = document.createElement("textarea");
-    textarea.id = "productsInput";
-    textarea.rows = 6;
-    textarea.value = (st.queue.products || []).join("\n");
-    textarea.disabled = !!st.flags.isAddingProducts;
-    innerContainer.appendChild(textarea);
-    const actionButtonsRow = document.createElement("div");
-    actionButtonsRow.style.display = "flex";
-    actionButtonsRow.style.gap = "8px";
-    actionButtonsRow.style.marginTop = "10px";
-    const btn = document.createElement("button");
-    btn.id = "startAdding";
-    btn.className = "actionButton";
-    btn.textContent = "Agregar productos";
-    btn.style.marginTop = "0";
-    btn.style.display = st.flags.isAddingProducts ? "none" : "block";
-    const stopBtn = document.createElement("button");
-    stopBtn.id = "stopAdding";
-    stopBtn.className = "actionButton";
-    stopBtn.textContent = "Detener automatización";
-    stopBtn.style.marginTop = "0";
-    stopBtn.style.backgroundColor = "#d32f2f";
-    stopBtn.style.display = st.flags.isAddingProducts ? "block" : "none";
-    actionButtonsRow.appendChild(btn);
-    actionButtonsRow.appendChild(stopBtn);
-    innerContainer.appendChild(actionButtonsRow);
-    const clearFailedBtn = document.createElement("button");
-    clearFailedBtn.id = "clearFailedProducts";
-    clearFailedBtn.className = "actionButton";
-    clearFailedBtn.textContent = "Limpiar productos fallidos";
-    innerContainer.appendChild(clearFailedBtn);
-    const cooldownBar = document.createElement("div");
-    cooldownBar.id = "nvCooldown";
-    cooldownBar.style.display = "none";
-    innerContainer.appendChild(cooldownBar);
-    const failedProductsDiv = document.createElement("div");
-    failedProductsDiv.id = "failedProductsContainer";
-    failedProductsDiv.className = "productsContainer";
-    const h3 = document.createElement("h3");
-    h3.textContent = "Productos fallidos:";
-    failedProductsDiv.appendChild(h3);
-    const details = document.createElement("div");
-    details.id = "failedProductsDetails";
-    failedProductsDiv.appendChild(details);
-    innerContainer.appendChild(failedProductsDiv);
-    contentContainer.appendChild(innerContainer);
-    const capturedProductsPanel = document.createElement("div");
-    capturedProductsPanel.id = "capturedProductsPanel";
-    const clearCapturedBtn = document.createElement("button");
-    clearCapturedBtn.id = "clearCapturedProducts";
-    clearCapturedBtn.className = "actionButton";
-    clearCapturedBtn.textContent = "Limpiar productos capturados";
-    capturedProductsPanel.appendChild(clearCapturedBtn);
-    const capturedProductsDiv = document.createElement("div");
-    capturedProductsDiv.id = "capturedProductsContainer";
-    capturedProductsDiv.className = "productsContainer";
-    capturedProductsPanel.appendChild(capturedProductsDiv);
-    contentContainer.appendChild(capturedProductsPanel);
-    div.appendChild(contentContainer);
-    const resizeHandle = document.createElement("div");
-    resizeHandle.id = "resizeHandle";
-    resizeHandle.addEventListener("mousedown", onResizeMouseDown);
-    div.appendChild(resizeHandle);
-    (document.body || document.documentElement).prepend(div);
-    btn.addEventListener("click", () => {
-      var _a;
-      return (_a = callbacks.onStartAdding) == null ? void 0 : _a.call(callbacks, textarea.value);
-    });
-    stopBtn.addEventListener("click", () => {
-      var _a;
-      return (_a = callbacks.onStopAdding) == null ? void 0 : _a.call(callbacks);
-    });
-    clearFailedBtn.addEventListener("click", () => {
-      var _a;
-      return (_a = callbacks.onClearFailed) == null ? void 0 : _a.call(callbacks);
-    });
-    clearCapturedBtn.addEventListener("click", () => {
-      var _a;
-      return (_a = callbacks.onClearCaptured) == null ? void 0 : _a.call(callbacks);
-    });
-    if (callbacks.onInit) callbacks.onInit();
-    setTimeout(() => {
-      try {
-        window.__nvUiObserverPaused = false;
-      } catch (e) {
-        log("debug", "Failed to unpause observer", e);
-      }
-    }, 0);
-  }
-  function showCapturedProducts() {
-    const capturedProductsDiv = document.getElementById("capturedProductsContainer");
-    if (!capturedProductsDiv) return;
-    let capturedProducts = get().capturedProducts.slice();
-    if (capturedProducts.length === 0) {
-      capturedProductsDiv.textContent = "";
-      const p = document.createElement("p");
-      p.textContent = "No hay productos capturados.";
-      capturedProductsDiv.appendChild(p);
-      return;
-    }
-    const controls = document.createElement("div");
-    controls.style.display = "flex";
-    controls.style.flexWrap = "wrap";
-    controls.style.gap = "8px";
-    controls.style.margin = "0 0 10px 0";
-    const sortSelect = document.createElement("select");
+  function createSortSelect(onSelect) {
+    const select = document.createElement("select");
+    select.className = "nv-select";
     [
       { value: "", text: "Ordenar..." },
       { value: "name", text: "Nombre (A-Z)" },
       { value: "price", text: "Precio (asc)" },
       { value: "price_desc", text: "Precio (desc)" }
-    ].forEach((o) => {
-      const op = document.createElement("option");
-      op.value = o.value;
-      op.textContent = o.text;
-      sortSelect.appendChild(op);
+    ].forEach((opt) => {
+      const option = document.createElement("option");
+      option.value = opt.value;
+      option.textContent = opt.text;
+      select.appendChild(option);
     });
-    sortSelect.onchange = () => {
-      const val = sortSelect.value;
-      if (val === "name") capturedProducts.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-      if (val === "price") capturedProducts.sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
-      if (val === "price_desc") capturedProducts.sort((a, b) => parsePrice(b.price) - parsePrice(a.price));
-      setCaptured(capturedProducts);
-      showCapturedProducts();
-    };
-    controls.appendChild(sortSelect);
-    const btnDocs = document.createElement("button");
-    btnDocs.className = "actionButton";
-    btnDocs.textContent = "Abrir vista para Docs (HTML)";
-    btnDocs.onclick = () => {
-      openPrintableDoc(dedupeProducts(capturedProducts));
-    };
-    controls.appendChild(btnDocs);
-    const btnDocsPNG = document.createElement("button");
-    btnDocsPNG.className = "actionButton";
-    btnDocsPNG.textContent = "Copiar para Docs (PNG)";
-    btnDocsPNG.onclick = async () => {
-      await openDocsPNG(dedupeProducts(capturedProducts));
-    };
-    controls.appendChild(btnDocsPNG);
-    const btnSubtotals = document.createElement("button");
-    btnSubtotals.className = "actionButton";
-    btnSubtotals.textContent = "Tabla de Subtotales";
-    btnSubtotals.onclick = () => {
-      openSubtotalsTable(dedupeProducts(capturedProducts, { perPerson: true }));
-    };
-    controls.appendChild(btnSubtotals);
-    const btnRetry = document.createElement("button");
-    btnRetry.className = "actionButton";
-    btnRetry.textContent = "Reintentar fallidos → cola";
-    btnRetry.onclick = () => {
-      const st = get();
-      const failed = (st.failed.text || "").trim();
-      if (!failed) return alert("No hay fallidos");
-      const arr = failed.split("\n").filter(Boolean);
-      setQueue([...arr, ...st.queue.products]);
-      setFailed("", []);
-      alert(`Reinyectados ${arr.length} productos a la cola`);
-      showFailedProductsDetails();
-    };
-    controls.appendChild(btnRetry);
-    const btnCapture = document.createElement("button");
-    btnCapture.className = "actionButton";
-    btnCapture.textContent = "Capturar productos visibles";
-    if (appCallbacks$1 && appCallbacks$1.onCaptureVisible) btnCapture.onclick = appCallbacks$1.onCaptureVisible;
-    controls.appendChild(btnCapture);
-    capturedProductsDiv.replaceChildren();
-    capturedProductsDiv.appendChild(controls);
+    select.addEventListener("change", () => onSelect(select.value));
+    return select;
+  }
+  function createButton(text, variant, onClick, id) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    if (id) btn.id = id;
+    btn.className = `nv-btn nv-btn--${variant} nv-btn--sm`;
+    btn.textContent = text;
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+  function renderCapturedTab(container, callbacks) {
+    var _a;
+    container.replaceChildren();
+    container.className = "nv-tab-panel";
+    const capturedProducts = (((_a = get()) == null ? void 0 : _a.capturedProducts) || []).slice();
+    const controls = document.createElement("div");
+    controls.className = "nv-list-controls";
+    controls.appendChild(
+      createSortSelect((mode) => {
+        var _a2;
+        if (!mode) return;
+        setCaptured(sortProductsByMode(((_a2 = get()) == null ? void 0 : _a2.capturedProducts) || [], mode));
+        renderCapturedTab(container, callbacks);
+      })
+    );
+    controls.appendChild(
+      createButton("Docs (HTML)", "primary", () => {
+        void openPrintableDoc(dedupeProducts(capturedProducts));
+      })
+    );
+    controls.appendChild(
+      createButton("Docs (PNG)", "primary", () => {
+        void openDocsPNG(dedupeProducts(capturedProducts));
+      })
+    );
+    controls.appendChild(
+      createButton("Tabla de Subtotales", "secondary", () => {
+        openSubtotalsTable(dedupeProducts(capturedProducts, { perPerson: true }));
+      })
+    );
+    controls.appendChild(
+      createButton(
+        "Limpiar capturados",
+        "danger",
+        () => {
+          var _a2;
+          return (_a2 = callbacks.onClearCaptured) == null ? void 0 : _a2.call(callbacks);
+        },
+        "clearCapturedProducts"
+      )
+    );
+    container.appendChild(controls);
+    if (capturedProducts.length === 0) {
+      container.appendChild(createEmptyState("No hay productos capturados."));
+      return;
+    }
     const productMap = dedupeProducts(capturedProducts, { perPerson: true });
     let totalQty = 0;
     let totalValue = 0;
@@ -1721,81 +1519,364 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
     productMap.forEach((product) => {
       frag.appendChild(renderProductItem(product, index++, "Producto"));
     });
-    capturedProductsDiv.appendChild(frag);
+    container.appendChild(frag);
   }
-  function showFailedProductsDetails() {
-    const container = document.getElementById("failedProductsContainer");
-    if (!container) return;
-    let details = get().failed.data.slice();
+  function renderFailedTab(container, callbacks, onRetryRedirect) {
     container.replaceChildren();
-    const h3 = document.createElement("h3");
-    h3.textContent = "Productos fallidos:";
-    container.appendChild(h3);
+    container.className = "nv-tab-panel";
+    const st = get();
+    const details = ((st == null ? void 0 : st.failed.data) || []).slice();
     const controls = document.createElement("div");
-    controls.style.display = "flex";
-    controls.style.flexWrap = "wrap";
-    controls.style.gap = "8px";
-    controls.style.margin = "0 0 10px 0";
-    const sortSelect = document.createElement("select");
-    [
-      { value: "", text: "Ordenar..." },
-      { value: "name", text: "Nombre (A-Z)" },
-      { value: "price", text: "Precio (asc)" },
-      { value: "price_desc", text: "Precio (desc)" }
-    ].forEach((o) => {
-      const op = document.createElement("option");
-      op.value = o.value;
-      op.textContent = o.text;
-      sortSelect.appendChild(op);
-    });
-    controls.appendChild(sortSelect);
-    container.appendChild(controls);
-    const btnReport = document.createElement("button");
-    btnReport.className = "actionButton";
-    btnReport.textContent = "Generar Reporte de Agotados";
-    btnReport.onclick = async () => {
-      if (openFailedReport) {
-        btnReport.textContent = "Generando...";
+    controls.className = "nv-list-controls";
+    controls.appendChild(
+      createSortSelect((mode) => {
+        if (!mode) return;
+        const current = get();
+        if (!current) return;
+        setFailed(current.failed.text, sortProductsByMode(current.failed.data, mode));
+        renderFailedTab(container, callbacks, onRetryRedirect);
+      })
+    );
+    const reportBtn = createButton("Reporte de Agotados", "primary", async () => {
+      reportBtn.textContent = "Generando...";
+      try {
         await openFailedReport(dedupeProducts(details, { perPerson: true }));
-        btnReport.textContent = "Generar Reporte de Agotados";
+      } finally {
+        reportBtn.textContent = "Reporte de Agotados";
       }
-    };
-    controls.appendChild(btnReport);
+    });
+    controls.appendChild(reportBtn);
+    controls.appendChild(
+      createButton("Reintentar fallidos → cola", "secondary", () => {
+        const current = get();
+        const failedText = ((current == null ? void 0 : current.failed.text) || "").trim();
+        if (!failedText) {
+          alert("No hay fallidos");
+          return;
+        }
+        const lines = failedText.split("\n").filter(Boolean);
+        setQueue([...lines, ...(current == null ? void 0 : current.queue.products) || []]);
+        setFailed("", []);
+        alert(`Reinyectados ${lines.length} productos a la cola`);
+        onRetryRedirect();
+      })
+    );
+    controls.appendChild(
+      createButton(
+        "Limpiar fallidos",
+        "danger",
+        () => {
+          var _a;
+          return (_a = callbacks.onClearFailed) == null ? void 0 : _a.call(callbacks);
+        },
+        "clearFailedProducts"
+      )
+    );
+    container.appendChild(controls);
     const detailsDiv = document.createElement("div");
     detailsDiv.id = "failedProductsDetails";
     container.appendChild(detailsDiv);
-    try {
-      sortSelect.onchange = () => {
-        const val = sortSelect.value;
-        let data = get().failed.data.slice();
-        if (val === "name") data.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-        if (val === "price") data.sort((a, b) => (parsePrice(a.price) || 0) - (parsePrice(b.price) || 0));
-        if (val === "price_desc") data.sort((a, b) => (parsePrice(b.price) || 0) - (parsePrice(a.price) || 0));
-        setFailed(get().failed.text, data);
-        showFailedProductsDetails();
-      };
-    } catch (e) {
-      log("warn", "Failed to bind failed products sort logic", e);
-    }
-    if (!details || details.length === 0) {
-      detailsDiv.innerHTML = '<p style="margin:6px 0;color:#666;font-size:13px">No hay productos fallidos.</p>';
+    if (details.length === 0) {
+      detailsDiv.appendChild(createEmptyState("No hay productos fallidos."));
       return;
     }
     const productMap = dedupeProducts(details, { perPerson: true });
     let totalQty = 0;
     let totalValue = 0;
     productMap.forEach((p) => {
-      const q = p.quantity || 1;
-      totalQty += q;
-      totalValue += (parsePrice(p.price) || 0) * q;
+      const qty = p.quantity || 1;
+      totalQty += qty;
+      totalValue += (parsePrice(p.price) || 0) * qty;
     });
     const frag = document.createDocumentFragment();
     frag.appendChild(renderSummary(totalQty, totalValue));
     let index = 1;
-    productMap.forEach((p) => {
-      frag.appendChild(renderProductItem(p, index++, { type: "failed", label: "Fallido" }));
+    productMap.forEach((product) => {
+      frag.appendChild(renderProductItem(product, index++, { type: "failed", label: "Fallido" }));
     });
     detailsDiv.appendChild(frag);
+  }
+  function syncQueueTabState(container) {
+    const st = get();
+    const isAdding = Boolean(st == null ? void 0 : st.flags.isAddingProducts);
+    const textarea = container.querySelector("#productsInput");
+    if (textarea) {
+      textarea.disabled = isAdding;
+      if (document.activeElement !== textarea) {
+        textarea.value = ((st == null ? void 0 : st.queue.products) || []).join("\n");
+      }
+    }
+    const startBtn = container.querySelector("#startAdding");
+    const stopBtn = container.querySelector("#stopAdding");
+    startBtn == null ? void 0 : startBtn.classList.toggle("nv-hidden", isAdding);
+    stopBtn == null ? void 0 : stopBtn.classList.toggle("nv-hidden", !isAdding);
+  }
+  function renderQueueTab(container, callbacks) {
+    container.replaceChildren();
+    container.className = "nv-tab-panel";
+    if (!isOrderEntryPage()) {
+      const banner = document.createElement("div");
+      banner.className = "nv-route-banner";
+      banner.textContent = "Abre https://oficinavirtual.novaventa.com/realizar-pedido para iniciar la automatización.";
+      container.appendChild(banner);
+    }
+    const label = document.createElement("label");
+    label.className = "nv-label";
+    label.htmlFor = "productsInput";
+    label.textContent = "Lista de productos (codigo[-cantidad] persona):";
+    container.appendChild(label);
+    const st = get();
+    const isAdding = Boolean(st == null ? void 0 : st.flags.isAddingProducts);
+    const textarea = document.createElement("textarea");
+    textarea.id = "productsInput";
+    textarea.className = "nv-textarea";
+    textarea.rows = 8;
+    textarea.value = ((st == null ? void 0 : st.queue.products) || []).join("\n");
+    textarea.disabled = isAdding;
+    container.appendChild(textarea);
+    const actionRow = document.createElement("div");
+    actionRow.className = "nv-action-row";
+    const startBtn = document.createElement("button");
+    startBtn.id = "startAdding";
+    startBtn.type = "button";
+    startBtn.className = "nv-btn nv-btn--primary nv-btn--full";
+    startBtn.textContent = "Agregar productos";
+    startBtn.classList.toggle("nv-hidden", isAdding);
+    startBtn.addEventListener("click", () => {
+      var _a;
+      return (_a = callbacks.onStartAdding) == null ? void 0 : _a.call(callbacks, textarea.value);
+    });
+    const stopBtn = document.createElement("button");
+    stopBtn.id = "stopAdding";
+    stopBtn.type = "button";
+    stopBtn.className = "nv-btn nv-btn--danger nv-btn--full";
+    stopBtn.textContent = "Detener automatización";
+    stopBtn.classList.toggle("nv-hidden", !isAdding);
+    stopBtn.addEventListener("click", () => {
+      var _a;
+      return (_a = callbacks.onStopAdding) == null ? void 0 : _a.call(callbacks);
+    });
+    actionRow.appendChild(startBtn);
+    actionRow.appendChild(stopBtn);
+    container.appendChild(actionRow);
+  }
+  let appCallbacks$1 = {};
+  function getCounts() {
+    const st = get();
+    return {
+      queue: (st == null ? void 0 : st.queue.products.length) || 0,
+      captured: (st == null ? void 0 : st.capturedProducts.length) || 0,
+      failed: (st == null ? void 0 : st.failed.data.length) || 0
+    };
+  }
+  function updateBadgesAndPill() {
+    var _a;
+    const counts = getCounts();
+    const isAdding = Boolean((_a = get()) == null ? void 0 : _a.flags.isAddingProducts);
+    const setTabText = (tab, label) => {
+      const btn = document.querySelector(`[data-nv-tab="${tab}"]`);
+      if (btn) btn.textContent = label;
+    };
+    setTabText("queue", `Cola (${counts.queue})`);
+    setTabText("captured", `Capturados (${counts.captured})`);
+    setTabText("failed", `Fallidos (${counts.failed})`);
+    const pill = document.getElementById("nvFloatingPill");
+    if (pill) {
+      pill.textContent = isAdding ? `Novaventa (${counts.queue} en cola)` : `Novaventa (${counts.captured})`;
+    }
+  }
+  function applyActiveTabUI(activeTab) {
+    const tabs = ["queue", "captured", "failed"];
+    tabs.forEach((tab) => {
+      const btn = document.querySelector(`[data-nv-tab="${tab}"]`);
+      btn == null ? void 0 : btn.classList.toggle("nv-tab-btn--active", tab === activeTab);
+      const panel = document.getElementById(`nvPanel_${tab}`);
+      panel == null ? void 0 : panel.classList.toggle("nv-hidden", tab !== activeTab);
+    });
+  }
+  function switchDrawerTab(tab) {
+    setUI({ activeTab: tab });
+    applyActiveTabUI(tab);
+  }
+  function collapseDrawer() {
+    const drawer = document.getElementById("nvDrawerRoot");
+    const pill = document.getElementById("nvFloatingPill");
+    setUI({ isCollapsed: true });
+    if (drawer && pill) applyDrawerVisibility(drawer, pill, true);
+  }
+  function expandDrawer(callbacks = appCallbacks$1) {
+    const drawer = document.getElementById("nvDrawerRoot");
+    const pill = document.getElementById("nvFloatingPill");
+    setUI({ isCollapsed: false });
+    if (!drawer || !pill) {
+      injectUI(callbacks);
+      return;
+    }
+    applyDrawerVisibility(drawer, pill, false);
+  }
+  function resetDrawerLayout(callbacks = appCallbacks$1) {
+    setUI({ isCollapsed: false, drawerWidth: DEFAULT_DRAWER_WIDTH, activeTab: "queue" });
+    const drawer = document.getElementById("nvDrawerRoot");
+    const pill = document.getElementById("nvFloatingPill");
+    if (!drawer || !pill) {
+      injectUI(callbacks);
+      return;
+    }
+    applyDrawerWidth(drawer, DEFAULT_DRAWER_WIDTH);
+    applyDrawerVisibility(drawer, pill, false);
+    applyActiveTabUI("queue");
+  }
+  function createHeaderButton(text, title, onClick, id) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    if (id) btn.id = id;
+    btn.className = "nv-header-btn";
+    btn.textContent = text;
+    btn.title = title;
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+  function showCapturedProducts() {
+    const panel = document.getElementById("nvPanel_captured");
+    if (panel) renderCapturedTab(panel, appCallbacks$1);
+    updateBadgesAndPill();
+  }
+  function showFailedProductsDetails() {
+    const panel = document.getElementById("nvPanel_failed");
+    if (panel) {
+      renderFailedTab(panel, appCallbacks$1, () => {
+        const queuePanel = document.getElementById("nvPanel_queue");
+        if (queuePanel) syncQueueTabState(queuePanel);
+        switchDrawerTab("queue");
+        showFailedProductsDetails();
+      });
+    }
+    updateBadgesAndPill();
+  }
+  function ensureFloatingPill(isCollapsed) {
+    let pill = document.getElementById("nvFloatingPill");
+    if (!pill) {
+      pill = document.createElement("button");
+      pill.id = "nvFloatingPill";
+      pill.type = "button";
+      pill.title = "Abrir panel Novaventa";
+      pill.addEventListener("click", () => expandDrawer(appCallbacks$1));
+      (document.body || document.documentElement).prepend(pill);
+    }
+    pill.classList.toggle("nv-hidden", !isCollapsed);
+    return pill;
+  }
+  function pauseObserverBriefly(fn) {
+    try {
+      window.__nvUiObserverPaused = true;
+    } catch (e) {
+      log("debug", "Failed to pause observer", e);
+    }
+    try {
+      fn();
+    } finally {
+      setTimeout(() => {
+        try {
+          window.__nvUiObserverPaused = false;
+        } catch (e) {
+          log("debug", "Failed to unpause observer", e);
+        }
+      }, 0);
+    }
+  }
+  function injectUI(callbacks) {
+    appCallbacks$1 = callbacks || {};
+    pauseObserverBriefly(() => {
+      var _a;
+      const uiSt = getUI();
+      const pill = ensureFloatingPill(uiSt.isCollapsed);
+      const existing = document.getElementById("nvDrawerRoot");
+      if (existing) {
+        applyDrawerWidth(existing, uiSt.drawerWidth);
+        applyDrawerVisibility(existing, pill, uiSt.isCollapsed);
+        applyActiveTabUI(uiSt.activeTab);
+        const queuePanel2 = document.getElementById("nvPanel_queue");
+        if (queuePanel2) syncQueueTabState(queuePanel2);
+        updateBadgesAndPill();
+        return;
+      }
+      const drawer = document.createElement("aside");
+      drawer.id = "nvDrawerRoot";
+      applyDrawerWidth(drawer, uiSt.drawerWidth);
+      applyDrawerVisibility(drawer, pill, uiSt.isCollapsed);
+      const handle = document.createElement("div");
+      handle.id = "nvResizeHandle";
+      handle.className = "nv-resize-handle";
+      handle.title = "Arrastra para ajustar el ancho";
+      drawer.appendChild(handle);
+      const shell = document.createElement("div");
+      shell.className = "nv-drawer-shell";
+      const header = document.createElement("header");
+      header.className = "nv-drawer-header";
+      const title = document.createElement("span");
+      title.className = "nv-drawer-title";
+      title.textContent = "Novaventa Pedidos";
+      header.appendChild(title);
+      const actions = document.createElement("div");
+      actions.className = "nv-header-actions";
+      actions.appendChild(createHeaderButton("↺", "Restaurar ancho por defecto", () => resetDrawerLayout(appCallbacks$1), "nvResetWidthBtn"));
+      const refreshLogLabel = (btn) => {
+        btn.textContent = getLogLevel() === "debug" ? "Depurar" : "Log";
+      };
+      const logBtn = createHeaderButton("Log", "Alternar nivel de registro", () => {
+        setLogLevel(getLogLevel() === "debug" ? "info" : "debug");
+        refreshLogLabel(logBtn);
+      }, "nvLogButton");
+      refreshLogLabel(logBtn);
+      actions.appendChild(logBtn);
+      actions.appendChild(createHeaderButton("JSON", "Exportar respaldo JSON", () => {
+        const current = get();
+        if (current) exportBackup(current);
+      }));
+      actions.appendChild(createHeaderButton("Reset", "Borrar historial y configuración", () => {
+        if (confirm("¿Estás seguro de borrar TODO el historial de productos y la configuración? Esta acción no se puede deshacer.")) {
+          hardReset();
+          window.location.reload();
+        }
+      }));
+      actions.appendChild(createHeaderButton("»", "Minimizar panel", collapseDrawer, "nvCollapseBtn"));
+      header.appendChild(actions);
+      shell.appendChild(header);
+      const tabBar = document.createElement("nav");
+      tabBar.className = "nv-tab-bar";
+      ["queue", "captured", "failed"].forEach((tab) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "nv-tab-btn";
+        btn.dataset.nvTab = tab;
+        btn.addEventListener("click", () => switchDrawerTab(tab));
+        tabBar.appendChild(btn);
+      });
+      shell.appendChild(tabBar);
+      const cooldownBar = document.createElement("div");
+      cooldownBar.id = "nvCooldown";
+      cooldownBar.className = "nv-cooldown nv-hidden";
+      shell.appendChild(cooldownBar);
+      const body = document.createElement("div");
+      body.className = "nv-tab-body";
+      const queuePanel = document.createElement("div");
+      queuePanel.id = "nvPanel_queue";
+      const capturedPanel = document.createElement("div");
+      capturedPanel.id = "nvPanel_captured";
+      const failedPanel = document.createElement("div");
+      failedPanel.id = "nvPanel_failed";
+      body.append(queuePanel, capturedPanel, failedPanel);
+      shell.appendChild(body);
+      drawer.appendChild(shell);
+      (document.body || document.documentElement).prepend(drawer);
+      renderQueueTab(queuePanel, appCallbacks$1);
+      applyActiveTabUI(uiSt.activeTab);
+      bindDrawerLayout(drawer, handle, (width) => setUI({ drawerWidth: width }));
+      showCapturedProducts();
+      showFailedProductsDetails();
+      (_a = appCallbacks$1.onInit) == null ? void 0 : _a.call(appCallbacks$1);
+      updateBadgesAndPill();
+    });
   }
   function readVerifiedQty(root, fallbackQty) {
     const base = Math.max(1, Math.floor(fallbackQty) || 1);
@@ -1902,375 +1983,244 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
       return null;
     }
   }
-  function captureVisibleFromGrid() {
-    const root = getOrderBarRoot();
-    if (!root) {
-      alert("Abre la página de Realizar Pedido para capturar productos visibles.");
-      return;
-    }
-    const capturedProducts = get().capturedProducts.slice();
-    let added = 0;
-    if (getSelectedProductCard(root)) {
-      const pd = extractFromSelectedCard(root, "", 1, "");
-      if (pd.code) {
-        capturedProducts.push(pd);
-        added++;
-      }
-    } else {
-      const options = getTypeaheadOptions(root);
-      options.forEach((opt) => {
-        const pd = extractFromTypeaheadOption(opt, "", 1, "");
-        if (!pd.code) return;
-        capturedProducts.push(pd);
-        added++;
-      });
-    }
-    if (added > 0) {
-      setCaptured(capturedProducts);
-      showCapturedProducts();
-      log("info", `Capturados ${added} productos visibles en /realizar-pedido`);
-      alert(`Capturados ${added} productos visibles`);
-    } else {
-      alert("Busca o selecciona un producto en /realizar-pedido antes de capturar.");
-    }
-  }
-  function setReactInputValue(input, value) {
-    var _a;
-    input.focus();
-    const nativeSetter = (_a = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value"
-    )) == null ? void 0 : _a.set;
-    nativeSetter == null ? void 0 : nativeSetter.call(input, value);
-    const tracked = input;
-    if (tracked._valueTracker) {
-      tracked._valueTracker.setValue(value === "" ? "__nv_reset__" : "");
-    }
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  async function waitForCondition(predicate, { timeoutMs, intervalMs = 200, shouldAbort }) {
-    const deadline = Date.now() + Math.max(0, timeoutMs);
-    while (true) {
-      if (shouldAbort == null ? void 0 : shouldAbort()) return null;
-      const result = predicate();
-      if (result) return result;
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) return null;
-      await delay(Math.min(intervalMs, remaining));
-    }
-  }
-  async function clearSelectedProduct(root, opts = {}) {
-    if (!getSelectedProductCard(root) && getSearchInput(root)) {
-      return true;
-    }
-    const clearBtn = getClearSelectionButton(root);
-    if (!clearBtn) return false;
-    clearBtn.click();
-    const cleared = await waitForCondition(
-      () => !getSelectedProductCard(root) && Boolean(getSearchInput(root)),
-      {
-        timeoutMs: opts.timeoutMs ?? 4e3,
-        intervalMs: 150,
-        shouldAbort: opts.shouldAbort
-      }
-    );
-    return Boolean(cleared);
-  }
-  async function clearSearchInput(root) {
-    const input = getSearchInput(root);
-    if (!input || input.value === "") return;
-    setReactInputValue(input, "");
-    await delay(150);
-  }
-  function readQtyValue(qtyInput, fallback = 1) {
-    const parsed = parseInt((qtyInput == null ? void 0 : qtyInput.value) || "", 10);
-    return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
-  }
-  async function adjustQuantity(root, targetQty, shouldAbort) {
-    const desired = Math.max(1, Math.min(999, Math.floor(targetQty) || 1));
-    const qtyInput = getQtyInput(root);
-    if (desired <= 1) {
-      return readQtyValue(qtyInput, 1);
-    }
-    const plusBtn = getQtyIncrementButton(root);
-    if (plusBtn && !plusBtn.disabled) {
-      let steps = 0;
-      const maxSteps = desired + 2;
-      while (readQtyValue(qtyInput, 1) < desired && !plusBtn.disabled && steps < maxSteps) {
-        if (shouldAbort == null ? void 0 : shouldAbort()) break;
-        plusBtn.click();
-        steps++;
-        await randomDelay(150, 250);
-      }
-      await randomDelay(250, 450);
-    }
-    const afterClickQty = readQtyValue(qtyInput, 1);
-    if (afterClickQty !== desired && qtyInput && !qtyInput.disabled && !(shouldAbort == null ? void 0 : shouldAbort())) {
-      setReactInputValue(qtyInput, String(desired));
-      qtyInput.blur();
-      await randomDelay(300, 500);
-    }
-    return readQtyValue(qtyInput, desired);
-  }
-  let keydownBound = false;
-  function installUiObserver(onReinject) {
-    var _a;
-    const target = document.body;
-    if (!target) return;
-    try {
-      window.__nvUiObserverPaused = false;
-    } catch (e) {
-      log("debug", "Error resetting observer pause flag", e);
-    }
-    try {
-      (_a = window.__nvUiObserver) == null ? void 0 : _a.disconnect();
-    } catch (e) {
-      log("debug", "Error disconnecting observer", e);
-    }
-    const mo = new MutationObserver(() => {
-      if (window.__nvUiObserverPaused || window.__nvUiObserverTimer) return;
-      window.__nvUiObserverTimer = window.setTimeout(() => {
-        try {
-          window.__nvUiObserverTimer = null;
-        } catch (e) {
-          log("debug", "Error clearing observer timer", e);
-        }
-        if (!document.getElementById("productsInputContainer") || !document.getElementById("minimizedBar")) {
-          log("debug", "UI/Barra no encontrada tras render SPA, reinsertando...");
-          try {
-            window.__nvUiObserverPaused = true;
-            onReinject();
-          } finally {
-            setTimeout(() => {
-              try {
-                window.__nvUiObserverPaused = false;
-              } catch (e) {
-                log("debug", "Error unpausing observer", e);
-              }
-            }, 0);
-          }
-        }
-      }, 250);
-    });
-    try {
-      window.__nvUiObserver = mo;
-      window.__nvUiObserverTarget = target;
-      window.__nvUiObserverOpts = { childList: true, subtree: true };
-    } catch (e) {
-      log("debug", "Error exposing observer to global", e);
-    }
-    mo.observe(target, { childList: true, subtree: true });
-  }
-  function registerKeyboardShortcuts(onCapture, onResetUi) {
-    if (keydownBound) return;
-    keydownBound = true;
-    document.addEventListener("keydown", (e) => {
-      if (e.altKey && e.code === "KeyC") {
-        e.preventDefault();
-        onCapture();
-      }
-      if (e.altKey && e.code === "KeyR") {
-        e.preventDefault();
-        onResetUi();
-      }
-    });
-  }
-  const LOGP = "[NV TM]";
-  let activeRunId = 0;
-  function isRunActive(runId) {
-    var _a;
-    return runId === activeRunId && Boolean((_a = get()) == null ? void 0 : _a.flags.isAddingProducts);
-  }
-  function recordFailedLine(rawLine, sourceEl) {
-    const st = get();
-    const failedText = `${st.failed.text || ""}${rawLine}
-`;
-    setFailed(failedText, st.failed.data);
-    captureFailedProductData(sourceEl);
-    showFailedProductsDetails();
-  }
-  function advanceQueue() {
-    const st = get();
-    const nextQueue = st.queue.products.slice();
-    nextQueue.shift();
-    setQueue(nextQueue);
-    injectUI(appCallbacks);
-  }
-  async function failAndAdvance(runId, rawLine, message, sourceEl, root) {
-    recordFailedLine(rawLine, sourceEl);
-    reportError(message, { ui: true, level: "warn", timeoutMs: 4500 });
-    if (root) {
-      await clearSelectedProduct(root, { timeoutMs: 2500, shouldAbort: () => !isRunActive(runId) });
-      await clearSearchInput(root);
-    }
-    if (!isRunActive(runId)) return;
-    advanceQueue();
-    await randomDelay(500, 900);
-    await processNextProduct(runId);
-  }
-  async function processNextProduct(runId = activeRunId) {
-    if (!isRunActive(runId)) return;
-    const st = get();
-    const products = st.queue.products;
-    if (products.length === 0) {
+  function createOrderRunner(deps = {}) {
+    var _a, _b, _c, _d, _e;
+    const delayFn = deps.delayFn ?? delay;
+    const randomDelayFn = deps.randomDelayFn ?? randomDelay;
+    const alertFn = deps.alertFn ?? ((msg) => alert(msg));
+    const isOrderEntryPageFn = deps.isOrderEntryPageFn ?? (() => isOrderEntryPage());
+    const getOrderBarRootFn = deps.getOrderBarRootFn ?? (() => getOrderBarRoot());
+    const timeouts = {
+      clearSelectedMs: ((_a = deps.timeouts) == null ? void 0 : _a.clearSelectedMs) ?? 4e3,
+      searchMs: ((_b = deps.timeouts) == null ? void 0 : _b.searchMs) ?? 1e4,
+      selectMs: ((_c = deps.timeouts) == null ? void 0 : _c.selectMs) ?? 6e3,
+      resetMs: ((_d = deps.timeouts) == null ? void 0 : _d.resetMs) ?? 8e3,
+      pollMs: ((_e = deps.timeouts) == null ? void 0 : _e.pollMs) ?? 200
+    };
+    let activeRunId = 0;
+    const isRunActive = (runId) => {
+      var _a2;
+      return runId === activeRunId && Boolean((_a2 = get()) == null ? void 0 : _a2.flags.isAddingProducts);
+    };
+    const syncUi = () => {
+      var _a2;
+      return (_a2 = deps.onUiSync) == null ? void 0 : _a2.call(deps);
+    };
+    const handleError = (errorMessage) => {
+      activeRunId++;
+      hideCooldown();
+      reportError(errorMessage, { ui: true, level: "error" });
       setFlags({ isAddingProducts: false });
-      injectUI(appCallbacks);
-      alert("¡Todos los productos de la cola han sido procesados!");
-      return;
-    }
-    const rawLine = products[0];
-    const { code, quantity, person } = parseEntryLine(rawLine);
-    if (!code) {
-      handleError("Código de producto inválido en la cola.");
-      return;
-    }
-    if (!isOrderEntryPage()) {
-      handleError("Abre https://oficinavirtual.novaventa.com/realizar-pedido para ejecutar la automatización.");
-      return;
-    }
-    const root = getOrderBarRoot();
-    if (!root) {
-      handleError("No se encontró la barra de búsqueda de pedidos en /realizar-pedido.");
-      return;
-    }
-    const shouldAbort = () => !isRunActive(runId);
-    const expectedCode = normalizeCode(code);
-    setCurrentEntry({
-      person: person || "",
-      qtyFromLine: String(quantity || "1"),
-      codeFromLine: expectedCode
-    });
-    log("info", `Procesando código ${expectedCode} cantidad ${quantity} persona "${person}"`);
-    if (getOrderBarState(root) === "selected") {
-      const cleared = await clearSelectedProduct(root, { timeoutMs: 4e3, shouldAbort });
-      if (shouldAbort()) return;
-      if (!cleared) {
-        handleError("No se pudo limpiar el producto seleccionado anterior.");
+      syncUi();
+      alertFn(errorMessage);
+    };
+    const recordFailedLine = (rawLine, sourceEl) => {
+      const st = get();
+      const failedText = `${st.failed.text || ""}${rawLine}
+`;
+      setFailed(failedText, st.failed.data);
+      captureFailedProductData(sourceEl);
+      showFailedProductsDetails();
+    };
+    const advanceQueue = () => {
+      const st = get();
+      const nextQueue = st.queue.products.slice();
+      nextQueue.shift();
+      setQueue(nextQueue);
+      syncUi();
+    };
+    const failAndAdvance = async (runId, rawLine, message, sourceEl, root) => {
+      recordFailedLine(rawLine, sourceEl);
+      reportError(message, { ui: true, level: "warn", timeoutMs: 4500 });
+      if (root) {
+        await clearSelectedProduct(root, {
+          timeoutMs: timeouts.clearSelectedMs,
+          shouldAbort: () => !isRunActive(runId),
+          delayFn
+        });
+        await clearSearchInput(root, delayFn);
+      }
+      if (!isRunActive(runId)) return;
+      advanceQueue();
+      await randomDelayFn(500, 900);
+      await processNext(runId);
+    };
+    const processNext = async (runId = activeRunId) => {
+      if (!isRunActive(runId)) return;
+      const st = get();
+      const products = st.queue.products;
+      if (products.length === 0) {
+        setFlags({ isAddingProducts: false });
+        syncUi();
+        alertFn("¡Todos los productos de la cola han sido procesados!");
         return;
       }
-    }
-    await clearSearchInput(root);
-    await waitForCondition(
-      () => !hasNoResults(root) && getTypeaheadOptions(root).length === 0,
-      { timeoutMs: 1200, intervalMs: 100, shouldAbort }
-    );
-    if (shouldAbort()) return;
-    const searchInput = getSearchInput(root);
-    if (!searchInput) {
-      await failAndAdvance(runId, rawLine, `Buscador no disponible para ${expectedCode}`, null, root);
-      return;
-    }
-    setReactInputValue(searchInput, expectedCode);
-    let skipped = false;
-    let searchResult = null;
-    try {
-      setCooldown(`Buscando código ${expectedCode}...`, 1e4, () => {
-        skipped = true;
+      const rawLine = products[0];
+      const { code, quantity, person } = parseEntryLine(rawLine);
+      if (!code) {
+        handleError("Código de producto inválido en la cola.");
+        return;
+      }
+      if (!isOrderEntryPageFn()) {
+        handleError("Abre https://oficinavirtual.novaventa.com/realizar-pedido para ejecutar la automatización.");
+        return;
+      }
+      const root = getOrderBarRootFn();
+      if (!root) {
+        handleError("No se encontró la barra de búsqueda de pedidos en /realizar-pedido.");
+        return;
+      }
+      const shouldAbort = () => !isRunActive(runId);
+      const expectedCode = normalizeCode(code);
+      setCurrentEntry({
+        person: person || "",
+        qtyFromLine: String(quantity || "1"),
+        codeFromLine: expectedCode
       });
-      searchResult = await waitForCondition(
-        () => {
-          if (hasNoResults(root)) return { kind: "no_results" };
-          const matched = findTypeaheadOptionByCode(root, expectedCode);
-          return matched ? { kind: "found", option: matched } : null;
-        },
-        {
-          timeoutMs: 1e4,
-          intervalMs: 250,
-          shouldAbort: () => skipped || shouldAbort()
+      log("info", `Procesando código ${expectedCode} cantidad ${quantity} persona "${person}"`);
+      if (getOrderBarState(root) === "selected") {
+        const cleared = await clearSelectedProduct(root, {
+          timeoutMs: timeouts.clearSelectedMs,
+          shouldAbort,
+          delayFn
+        });
+        if (shouldAbort()) return;
+        if (!cleared) {
+          handleError("No se pudo limpiar el producto seleccionado anterior.");
+          return;
         }
+      }
+      await clearSearchInput(root, delayFn);
+      await waitForCondition(
+        () => !hasNoResults(root) && getTypeaheadOptions(root).length === 0,
+        { timeoutMs: 1200, intervalMs: Math.min(100, timeouts.pollMs), shouldAbort, delayFn }
       );
-    } finally {
-      hideCooldown();
-    }
-    if (shouldAbort()) return;
-    if (skipped || !searchResult || searchResult.kind === "no_results") {
-      const reason = skipped ? `Producto saltado: ${expectedCode}` : (searchResult == null ? void 0 : searchResult.kind) === "no_results" ? `Sin resultados para el código: ${expectedCode}` : `Tiempo agotado esperando resultado para: ${expectedCode}`;
-      await failAndAdvance(runId, rawLine, reason, null, root);
-      return;
-    }
-    const matchedOption = searchResult.option;
-    if (isTypeaheadOptionOutOfStock(matchedOption)) {
-      await failAndAdvance(runId, rawLine, `Producto agotado: ${expectedCode}`, matchedOption, root);
-      return;
-    }
-    const optionBtn = getOptionButton(matchedOption);
-    if (!optionBtn || optionBtn.disabled) {
-      await failAndAdvance(runId, rawLine, `Opción no seleccionable para ${expectedCode}`, matchedOption, root);
-      return;
-    }
-    optionBtn.click();
-    const addReadyBtn = await waitForCondition(
-      () => {
-        if (!getSelectedProductCard(root)) return null;
-        if (getSelectedProductCl(root) !== expectedCode) return null;
-        const btn = getAddProductButton(root);
-        return btn && !btn.disabled ? btn : null;
+      if (shouldAbort()) return;
+      const searchInput = getSearchInput(root);
+      if (!searchInput) {
+        await failAndAdvance(runId, rawLine, `Buscador no disponible para ${expectedCode}`, null, root);
+        return;
+      }
+      setReactInputValue(searchInput, expectedCode);
+      let skipped = false;
+      let searchResult = null;
+      try {
+        setCooldown(`Buscando código ${expectedCode}...`, timeouts.searchMs, () => {
+          skipped = true;
+        });
+        searchResult = await waitForCondition(
+          () => {
+            if (hasNoResults(root)) return { kind: "no_results" };
+            const matched = findTypeaheadOptionByCode(root, expectedCode);
+            return matched ? { kind: "found", option: matched } : null;
+          },
+          {
+            timeoutMs: timeouts.searchMs,
+            intervalMs: timeouts.pollMs,
+            shouldAbort: () => skipped || shouldAbort(),
+            delayFn
+          }
+        );
+      } finally {
+        hideCooldown();
+      }
+      if (shouldAbort()) return;
+      if (skipped || !searchResult || searchResult.kind === "no_results") {
+        const reason = skipped ? `Producto saltado: ${expectedCode}` : (searchResult == null ? void 0 : searchResult.kind) === "no_results" ? `Sin resultados para el código: ${expectedCode}` : `Tiempo agotado esperando resultado para: ${expectedCode}`;
+        await failAndAdvance(runId, rawLine, reason, null, root);
+        return;
+      }
+      const matchedOption = searchResult.option;
+      if (isTypeaheadOptionOutOfStock(matchedOption)) {
+        await failAndAdvance(runId, rawLine, `Producto agotado: ${expectedCode}`, matchedOption, root);
+        return;
+      }
+      const optionBtn = getOptionButton(matchedOption);
+      if (!optionBtn || optionBtn.disabled) {
+        await failAndAdvance(runId, rawLine, `Opción no seleccionable para ${expectedCode}`, matchedOption, root);
+        return;
+      }
+      optionBtn.click();
+      const addReadyBtn = await waitForCondition(
+        () => {
+          if (!getSelectedProductCard(root)) return null;
+          if (getSelectedProductCl(root) !== expectedCode) return null;
+          const btn = getAddProductButton(root);
+          return btn && !btn.disabled ? btn : null;
+        },
+        { timeoutMs: timeouts.selectMs, intervalMs: Math.min(150, timeouts.pollMs), shouldAbort, delayFn }
+      );
+      if (shouldAbort()) return;
+      if (!addReadyBtn) {
+        const fallbackEl = getSelectedProductCard(root) || matchedOption;
+        await failAndAdvance(runId, rawLine, `No se habilitó Agregar Producto para ${expectedCode}`, fallbackEl, root);
+        return;
+      }
+      const quantityInt = Math.max(1, parseInt(quantity || "1", 10) || 1);
+      const finalQty = quantityInt > 1 ? await adjustQuantity(root, quantityInt, shouldAbort, { randomDelayFn }) : 1;
+      if (shouldAbort()) return;
+      const verifiedCl = getSelectedProductCl(root);
+      const finalAddBtn = getAddProductButton(root);
+      if (verifiedCl !== expectedCode || !finalAddBtn || finalAddBtn.disabled) {
+        await failAndAdvance(
+          runId,
+          rawLine,
+          `Verificación final fallida para ${expectedCode} (CL activo: ${verifiedCl || "ninguno"})`,
+          getSelectedProductCard(root),
+          root
+        );
+        return;
+      }
+      captureProductData(finalQty, root);
+      finalAddBtn.click();
+      const resetDone = await waitForCondition(
+        () => !getSelectedProductCard(root) && Boolean(getSearchInput(root)),
+        { timeoutMs: timeouts.resetMs, intervalMs: timeouts.pollMs, shouldAbort, delayFn }
+      );
+      if (shouldAbort()) return;
+      if (!resetDone) {
+        log("warn", `La barra no volvió automáticamente a Estado 1 tras agregar ${expectedCode}`);
+      }
+      await randomDelayFn(1800, 3e3);
+      if (shouldAbort()) return;
+      log("info", `Producto ${expectedCode} (x${finalQty}) agregado correctamente.`);
+      advanceQueue();
+      await processNext(runId);
+    };
+    return {
+      start: (text) => {
+        activeRunId++;
+        const runId = activeRunId;
+        setFlags({ isAddingProducts: true });
+        setQueue(text.split("\n").map((s) => s.trim()).filter(Boolean));
+        syncUi();
+        processNext(runId).catch((e) => log("error", "Error iniciando proceso maestro", e));
       },
-      { timeoutMs: 6e3, intervalMs: 150, shouldAbort }
-    );
-    if (shouldAbort()) return;
-    if (!addReadyBtn) {
-      const fallbackEl = getSelectedProductCard(root) || matchedOption;
-      await failAndAdvance(runId, rawLine, `No se habilitó Agregar Producto para ${expectedCode}`, fallbackEl, root);
-      return;
-    }
-    const quantityInt = Math.max(1, parseInt(quantity || "1", 10) || 1);
-    const finalQty = quantityInt > 1 ? await adjustQuantity(root, quantityInt, shouldAbort) : 1;
-    if (shouldAbort()) return;
-    const verifiedCl = getSelectedProductCl(root);
-    const finalAddBtn = getAddProductButton(root);
-    if (verifiedCl !== expectedCode || !finalAddBtn || finalAddBtn.disabled) {
-      await failAndAdvance(
-        runId,
-        rawLine,
-        `Verificación final fallida para ${expectedCode} (CL activo: ${verifiedCl || "ninguno"})`,
-        getSelectedProductCard(root),
-        root
-      );
-      return;
-    }
-    captureProductData(finalQty, root);
-    finalAddBtn.click();
-    const resetDone = await waitForCondition(
-      () => !getSelectedProductCard(root) && Boolean(getSearchInput(root)),
-      { timeoutMs: 8e3, intervalMs: 200, shouldAbort }
-    );
-    if (shouldAbort()) return;
-    if (!resetDone) {
-      log("warn", `La barra no volvió automáticamente a Estado 1 tras agregar ${expectedCode}`);
-    }
-    await randomDelay(1800, 3e3);
-    if (shouldAbort()) return;
-    log("info", `Producto ${expectedCode} (x${finalQty}) agregado correctamente.`);
-    advanceQueue();
-    await processNextProduct(runId);
+      stop: () => {
+        activeRunId++;
+        hideCooldown();
+        setFlags({ isAddingProducts: false });
+        syncUi();
+        alertFn("Automatización detenida por el usuario.");
+      },
+      resumeIfNeeded: () => {
+        var _a2;
+        if (((_a2 = get()) == null ? void 0 : _a2.flags.isAddingProducts) && isOrderEntryPageFn()) {
+          activeRunId++;
+          processNext(activeRunId).catch((e) => log("error", "Error en reanudación asíncrona", e));
+        }
+      },
+      processNext,
+      getActiveRunId: () => activeRunId
+    };
   }
-  function handleError(errorMessage) {
-    activeRunId++;
-    hideCooldown();
-    reportError(errorMessage, { ui: true, level: "error" });
-    console.error(LOGP, errorMessage);
-    setFlags({ isAddingProducts: false });
-    injectUI(appCallbacks);
-    alert(errorMessage);
-  }
+  const LOGP = "[NV TM]";
+  const runner = createOrderRunner({
+    onUiSync: () => injectUI(appCallbacks)
+  });
   const appCallbacks = {
-    onStartAdding: (text) => {
-      activeRunId++;
-      const runId = activeRunId;
-      setFlags({ isAddingProducts: true });
-      setQueue(text.split("\n").map((s) => s.trim()).filter(Boolean));
-      injectUI(appCallbacks);
-      processNextProduct(runId).catch((e) => log("error", "Error iniciando proceso maestro", e));
-    },
-    onStopAdding: () => {
-      activeRunId++;
-      hideCooldown();
-      setFlags({ isAddingProducts: false });
-      injectUI(appCallbacks);
-      alert("Automatización detenida por el usuario.");
-    },
+    onStartAdding: (text) => runner.start(text),
+    onStopAdding: () => runner.stop(),
     onClearFailed: () => {
       setFailed("", []);
       showFailedProductsDetails();
@@ -2282,8 +2232,7 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
     onInit: () => {
       showCapturedProducts();
       showFailedProductsDetails();
-    },
-    onCaptureVisible: captureVisibleFromGrid
+    }
   };
   (async () => {
     try {
@@ -2292,20 +2241,10 @@ body{font-family:Arial,sans-serif;margin:16px;background:#fafafa;color:#222;line
       log("info", "Arrancando en", location.href);
       injectUI(appCallbacks);
       setTimeout(() => injectUI(appCallbacks), 1200);
-      setTimeout(() => {
-        var _a;
-        if (((_a = get()) == null ? void 0 : _a.flags.isAddingProducts) && isOrderEntryPage()) {
-          activeRunId++;
-          processNextProduct(activeRunId).catch((e) => log("error", "Error en reanudación asíncrona", e));
-        }
-      }, 1500);
+      setTimeout(() => runner.resumeIfNeeded(), 1500);
       installUiObserver(() => injectUI(appCallbacks));
-      registerKeyboardShortcuts(captureVisibleFromGrid, () => {
-        var _a, _b;
-        (_a = document.getElementById("productsInputContainer")) == null ? void 0 : _a.remove();
-        (_b = document.getElementById("minimizedBar")) == null ? void 0 : _b.remove();
-        setUI({ isMinimized: false, windowPosition: null, isPinned: false });
-        injectUI(appCallbacks);
+      registerKeyboardShortcuts(() => {
+        resetDrawerLayout(appCallbacks);
         alert("UI reiniciada (Alt+R).");
       });
     } catch (e) {

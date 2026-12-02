@@ -5,7 +5,6 @@ import {
   getQtyInput,
   getSelectedProductCard,
   getSelectedProductCl,
-  getTypeaheadOptions,
   normalizeCode,
 } from './selectors.js';
 import { get, setCaptured, setFailed } from './state.js';
@@ -141,41 +140,5 @@ export function captureFailedProductData(sourceEl?: Element | null): Product | n
   } catch (e) {
     log('warn', 'No fue posible capturar datos del fallido:', e);
     return null;
-  }
-}
-
-export function captureVisibleFromGrid(): void {
-  const root = getOrderBarRoot();
-  if (!root) {
-    alert('Abre la página de Realizar Pedido para capturar productos visibles.');
-    return;
-  }
-
-  const capturedProducts = get()!.capturedProducts.slice();
-  let added = 0;
-
-  if (getSelectedProductCard(root)) {
-    const pd = extractFromSelectedCard(root, '', 1, '');
-    if (pd.code) {
-      capturedProducts.push(pd);
-      added++;
-    }
-  } else {
-    const options = getTypeaheadOptions(root);
-    options.forEach(opt => {
-      const pd = extractFromTypeaheadOption(opt, '', 1, '');
-      if (!pd.code) return;
-      capturedProducts.push(pd);
-      added++;
-    });
-  }
-
-  if (added > 0) {
-    setCaptured(capturedProducts);
-    showCapturedProducts();
-    log('info', `Capturados ${added} productos visibles en /realizar-pedido`);
-    alert(`Capturados ${added} productos visibles`);
-  } else {
-    alert('Busca o selecciona un producto en /realizar-pedido antes de capturar.');
   }
 }

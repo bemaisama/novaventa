@@ -50,7 +50,7 @@ export function renderProductItem(p: Product, index: number, labelOrOpts?: strin
     pTitle.appendChild(strongTitle);
     if ((o.type === 'failed') || (/fallido/i.test(String(label)))) {
       const small = document.createElement('small');
-      small.style.color = '#c00';
+      small.className = 'nv-badge-failed';
       small.textContent = ' no agregado al carrito';
       pTitle.appendChild(document.createTextNode(' '));
       pTitle.appendChild(small);

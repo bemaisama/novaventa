@@ -1,45 +1,39 @@
-# Novaventa Full Plus - Chrome Extension
+# Novaventa Full Plus - UserScript (Tampermonkey)
 
-![Version](https://img.shields.io/badge/version-3.1.6-blue.svg)
-![Platform](https://img.shields.io/badge/platform-Chrome_|_Edge-green.svg)
-![Build](https://img.shields.io/badge/build-Vite-646CFF.svg)
+![Version](https://img.shields.io/badge/version-3.1.7-blue.svg)
+![Platform](https://img.shields.io/badge/platform-Tampermonkey_|_Chromium-green.svg)
+![Build](https://img.shields.io/badge/build-Vite_+_TypeScript-646CFF.svg)
 
-Extensión de Chrome diseñada para automatizar y optimizar la carga masiva de pedidos en la plataforma B2B de Novaventa. Inyecta una interfaz flotante avanzada para el ingreso de códigos en bloque, extracción inteligente de datos (Web Scraping) y generación de reportes listos para Google Docs, Sheets o WhatsApp.
+UserScript de Tampermonkey (compilado con Vite y TypeScript) diseñado para automatizar y optimizar la carga masiva de pedidos en `https://oficinavirtual.novaventa.com/realizar-pedido`. Inyecta un panel lateral acoplado (**Side Drawer** + píldora flotante colapsable) para el ingreso de códigos en bloque, verificación exacta de código `CL`, captura de metadatos y generación de reportes listos para Google Docs, Sheets o WhatsApp.
 
-> **⚠️ Nota de Responsabilidad:** Esta extensión no es un producto oficial de Novaventa. Utilízala bajo tu propio criterio y respetando los términos de servicio de la plataforma.
+> **⚠️ Nota de Responsabilidad:** Este UserScript no es un producto oficial de Novaventa. Utilízalo bajo tu propio criterio y respetando los términos de servicio de la plataforma.
 
 ---
 
 ## ✨ Características Principales
 
-- **Panel Flotante Interactivo**: UI responsiva inyectada sobre la SPA de Novaventa (arrastrable, redimensionable y minimizable).
-- **Ingreso Masivo de Códigos**: Soporta el formato inteligente `codigo[-cantidad] persona` (ej. `36316-3 Ana`). Es tolerante a errores tipográficos y puntuación extra.
-- **Automatización Anti-Bloqueos**: Algoritmos de navegación asíncrona con *Jitter* (retrasos aleatorios) para emular comportamiento humano y evitar bloqueos por WAF o Rate Limiting.
-- **Extracción de Datos (Scraping)**:
-  - Muestra tarjetas con imagen, código, nombre, persona, precio, categoría y oferta.
+- **Side Drawer Acoplado a la Derecha**: Panel fijo al borde derecho (`100dvh`/`100vh`) imposible de arrastrar fuera de pantalla, con redimensionado desde el borde izquierdo (`320px–720px` con límites seguros en pantallas estrechas), botón de restaurar ancho (`↺`), colapso a píldora flotante (`»`) y 3 pestañas con desplazamiento interno (**Cola**, **Capturados**, **Fallidos**).
+- **Ingreso Masivo de Códigos**: Soporta el formato `codigo[-cantidad] persona` (ej. `46654-3 Ana`) con tolerancia a puntuación accidental.
+- **Máquina de Estados para `/realizar-pedido`**: Sincronización controlada de React, búsqueda typeahead sin recarga, coincidencia exacta de código `CL`, protección contra steppers invertidos, detección defensiva de agotados y espera de reinicio automático tras agregar.
 - **Exportación Profesional**:
-  - **Google Docs (HTML)**: Tarjetas limpias listas para copiar.
-  - **Google Docs (PNG)**: Imágenes procesadas en alta calidad mediante Canvas.
+  - **Google Docs (HTML)**: Tarjetas limpias agrupadas por persona con imágenes CDN desempaquetadas de `/_next/image`.
+  - **Google Docs (PNG)**: Tarjetas renderizadas en alta calidad mediante Canvas.
   - **Tabla de Subtotales**: Formato optimizado para Excel/Google Sheets.
-  - **Reportes de Agotados**: Listados de fallidos diseñados para el cliente final (sin precios internos).
-- **Persistencia Total**: Estado gestionado en `localStorage`. Sobrevive a recargas accidentales, manteniendo la cola, capturados, fallidos y posiciones de la UI.
-- **Atajos de Teclado**:
-  - `Alt + C`: Capturar productos visibles en la cuadrícula actual.
-  - `Alt + R`: Reiniciar (Hard Reset) de posición de interfaz.
+  - **Reportes de Agotados**: Listados de fallidos/agotados diseñados para el cliente final.
+- **Persistencia Híbrida SSoT**: Estado centralizado en `nv_state` usando `GM_setValue` con respaldo en `localStorage`, sin exponer claves globales sin prefijo.
+- **Atajo de Teclado**:
+  - `Alt + R`: Restaurar ancho y estado por defecto del Side Drawer.
 
 ---
 
 ## 🚀 Requisitos
 
-- Navegador basado en Chromium (Google Chrome, Microsoft Edge, Brave).
-- Node.js (v18+) instalado en tu sistema local para compilar el código.
-- Terminal compatible (Git Bash, PowerShell, ZSH).
+- Navegador basado en Chromium (Google Chrome, Microsoft Edge, Brave) con la extensión **Tampermonkey**.
+- Node.js (v18+) para compilar o ejecutar pruebas localmente.
 
 ---
 
 ## 🛠️ Instalación y Compilación
-
-Para instalar la extensión desde el código fuente, sigue estos pasos:
 
 1. **Clona el repositorio:**
    ```bash
@@ -47,42 +41,48 @@ Para instalar la extensión desde el código fuente, sigue estos pasos:
    cd novaventa
    ```
 
-2. **Instala las dependencias (Vite + Tampermonkey):**
+2. **Instala las dependencias:**
    ```bash
    npm install
    ```
 
-3. **Construye el UserScript:**
+3. **Ejecuta verificación de tipos, pruebas y compilación:**
    ```bash
+   npm run typecheck
+   npm run test
    npm run build
    ```
-   *Esto generará el archivo optimizado `dist/novaventa.user.js`.*
+   *Esto generará el artefacto compilado `dist/novaventa.user.js`.*
 
-4. **Carga el script en tu navegador:**
-   - Instala la extensión **Tampermonkey** en tu navegador.
-   - Arrastra el archivo `dist/novaventa.user.js` a una pestaña o ábrelo en el navegador para instalarlo.
+4. **Carga el script en Tampermonkey:**
+   - Abre el panel de **Tampermonkey** en tu navegador e importa/arrastra `dist/novaventa.user.js`.
 
 ---
 
 ## 📚 Guía de Uso Rápido
 
-1. Navega a `https://comercio.novaventa.com.co/nautilusb2bstorefront/nautilus/es/COP/*`.
-2. El panel flotante aparecerá automáticamente.
-3. En la caja de texto, pega tu lista de pedidos.
-4. Haz clic en **Agregar Productos**.
-5. *(Opcional)* Si notas un error, pulsa **Detener Automatización**.
-6. Usa los botones de exportación para generar los reportes finales al terminar.
+1. Navega a `https://oficinavirtual.novaventa.com/realizar-pedido`.
+2. El Side Drawer aparecerá acoplado al borde derecho de la pantalla (o como píldora flotante si lo colapsaste).
+3. En la pestaña **Cola**, pega tu lista de pedidos (`codigo[-cantidad] persona`).
+4. Haz clic en **Agregar productos**.
+5. *(Opcional)* Usa **Saltar y continuar** en la barra de estado o **Detener automatización** en cualquier momento.
+6. Revisa las pestañas **Capturados** y **Fallidos** y genera tus reportes al finalizar.
 
 ---
 
-## 🏗️ Arquitectura (SOLID)
+## 🏗️ Arquitectura Modular (TypeScript ESM + SOLID)
 
-La extensión utiliza Vanilla JS modularizado con un entorno de compilación moderno.
-- `src/state.js`: Gestor de estado (SSoT) y persistencia segura.
-- `src/ui.js`: Controladores visuales, MutatonObservers reactivos y lógica del DOM inyectado.
-- `src/capture.js`: Lógica de Scraping, abstracción de selectores de Novaventa.
-- `src/exporters.js`: Lógica de generación de Canvas (PNG) y reportes HTML.
-- `automation_novaventa.js`: Controlador de orquestación y bucle lógico principal.
+- `automation_novaventa.ts`: Punto de entrada, arranque e integración de callbacks/observadores.
+- `src/order-runner.ts`: Máquina de estados de 5 etapas para `/realizar-pedido`.
+- `src/selectors.ts`: SSoT de selectores resilientes sin hashes de CSS Modules.
+- `src/dom-actions.ts`: Sincronización React, polling cancelable, ajuste de cantidad y observador SPA.
+- `src/capture.ts`: Extracción de metadatos desde la tarjeta seleccionada y opciones typeahead.
+- `src/image-loader.ts`: Desempaquetado de `/_next/image` a CDN GCS y carga CORS vía `GM_xmlhttpRequest`.
+- `src/state.ts`: Gestor de estado SSoT (`nv_state`) y migración segura.
+- `src/ui.ts` + `src/ui/`: Fachada del Side Drawer (`drawer-layout.ts`, `tab-queue.ts`, `tab-lists.ts`, `cooldown.ts`).
+- `src/renderers.ts`: Construcción segura de tarjetas DOM (`textContent`, sin `innerHTML`).
+- `src/exporters.ts` + `src/exporters/`: Fachada de exportación (`canvas-exporter.ts`, `html-reports.ts`).
+- `src/utils.ts`: Utilidades puras (`parsePrice`, `toMoney`, `parseEntryLine`, `dedupeProducts`, logging).
 
 ---
 
@@ -90,5 +90,7 @@ La extensión utiliza Vanilla JS modularizado con un entorno de compilación mod
 
 | Comando | Descripción |
 |---------|-------------|
-| `npm run build` | Compila el código fuente en `dist/novaventa.user.js`. |
-| `npm run deploy` | Compila el código, crea un commit automático y lo sube a la rama `main` en GitHub. |
+| `npm run typecheck` | Valida tipos TypeScript estrictos (`tsc --noEmit`). |
+| `npm run test` | Ejecuta la suite de pruebas unitarias y DOM (`vitest run`). |
+| `npm run build` | Compila el UserScript en `dist/novaventa.user.js`. |
+| `npm run deploy` | Ejecuta `deploy.sh` (typecheck, tests, bump de versión, build, commit y push). |

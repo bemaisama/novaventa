@@ -1,6 +1,6 @@
 {
   "name": "novaventa",
-  "version": "3.1.6",
+  "version": "3.1.7",
   "description": "Extensión de Chrome que automatiza la carga de pedidos en el sitio de Novaventa, agrega una interfaz flotante para ingresar códigos, captura productos visibles, muestra panel de productos capturados/fallidos y genera vistas listas para pegar en Google Docs (HTML o PNG recortado).",
   "main": "automation_novaventa.ts",
   "directories": {
@@ -9,21 +9,21 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "deploy": "bash scripts/deploy.sh",
+    "deploy": "bash deploy.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bemaisama/novaventa.git"
+    "url": "git+https://github.com/VeritasShield/novaventa.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/bemaisama/novaventa/issues"
+    "url": "https://github.com/VeritasShield/novaventa/issues"
   },
-  "homepage": "https://github.com/bemaisama/novaventa#readme",
+  "homepage": "https://github.com/VeritasShield/novaventa#readme",
   "devDependencies": {
     "@types/tampermonkey": "^5.0.4",
     "happy-dom": "^21.0.4",
